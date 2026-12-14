@@ -34,14 +34,22 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
 .ir-end:hover{color:var(--ink)}
 .ir-end[aria-pressed=true]{color:var(--ink);font-weight:700}
 .ir-lam{width:170px;-webkit-appearance:none;appearance:none;height:20px;margin:0;background:none;cursor:pointer}
+@media (max-width:460px){.ir-lam{width:115px}}
 .ir-lam::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--c) var(--p,0%),var(--rule) var(--p,0%))}
 .ir-lam::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--c) var(--p,0%),var(--rule) var(--p,0%))}
 .ir-lam::-webkit-slider-thumb{-webkit-appearance:none;margin-top:-6px;width:15px;height:15px;border-radius:50%;background:var(--ink);border:2.5px solid var(--bg);box-shadow:0 0 0 1px var(--ink);cursor:pointer}
 .ir-lam::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--ink);border:2.5px solid var(--bg);box-shadow:0 0 0 1px var(--ink);cursor:pointer}
 .ir-btn{font:inherit;font-size:12.5px;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:999px;padding:4px 12px;cursor:pointer;white-space:nowrap}
 .ir-btn:hover{border-color:var(--c)}
-.ir-surface{padding:6px 0 4px;overflow-x:auto;overflow-y:hidden}
+.ir-surf-wrap{position:relative}
+.ir-surface{padding:6px 0 4px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 .ir-surface svg{display:block;margin:0 auto}
+.ir-fade{display:none;position:absolute;top:0;right:0;bottom:0;width:30px;pointer-events:none;background:linear-gradient(to right,transparent,var(--bg))}
+.ir-scroll-hint{display:none;font-size:11.5px;color:var(--muted);text-align:right;margin-top:2px}
+.ir-surf-wrap.can-scroll .ir-fade,.ir-surf-wrap.can-scroll .ir-scroll-hint{display:block}
+.ir-touch-info{margin-top:6px;padding:6px 10px;border:1px solid var(--rule);border-radius:7px;background:var(--card);font-size:12.5px;line-height:1.45;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.ir-touch-info .k{color:var(--muted)}
+.ir-touch-close{font:inherit;font-size:14px;line-height:1;width:22px;height:22px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--muted);cursor:pointer;flex:none;display:grid;place-items:center}
 .ir-leg{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:12px;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px solid var(--rule)}
 .ir-leg span{display:inline-flex;align-items:center;gap:6px}
 .ir-dot{width:11px;height:11px;border-radius:50%;display:inline-block;border:1.6px solid var(--teal)}
@@ -159,6 +167,7 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
   };
 
   // ---------- 1. F_θ Vocabulary (BFS Trie) ----------
+  const isTouch = () => matchMedia("(hover: none), (pointer: coarse)").matches;
   const easeOut3 = t => 1 - (1 - t) ** 3;
   const backOutSoft = t => 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2;
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -179,7 +188,8 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
     ${sliderHtml(aLbl, bLbl, last)}
     <button class="ir-btn ir-replay">↻ Play BFS</button>
   </div>
-  <div class="ir-surface"><svg></svg></div>
+  <div class="ir-surf-wrap"><div class="ir-surface"><svg></svg></div><div class="ir-fade"></div><div class="ir-scroll-hint">scroll trie →</div></div>
+  <div class="ir-touch-info" hidden></div>
   <div class="ir-leg">
     <span><i class="ir-dot fill"></i>in vocabulary (token)</span>
     <span><i class="ir-dot hol"></i>prefix only (kept to reach longer tokens)</span>
@@ -193,23 +203,34 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
       const $ = s => el.querySelector(s);
       $(".ir-mini").addEventListener("click", () => { const p = document.querySelector(".ints-pipeline"); if (p) p.scrollIntoView({ behavior: "smooth", block: "center" }); });
       this.pop = $(".ir-pop");
+      this.touchInfo = $(".ir-touch-info");
       this.hiKey = null;
+      this.pinnedKey = null;
+      const sc = $(".ir-surface"), swrap = $(".ir-surf-wrap");
+      this.checkScroll = () => swrap.classList.toggle("can-scroll", sc.scrollWidth - sc.clientWidth - sc.scrollLeft > 8);
+      sc.addEventListener("scroll", this.checkScroll, { passive: true });
+      document.addEventListener("pointerdown", e => {
+        if (this.pinnedKey !== null && !el.contains(e.target)) this.clearTouchInfo();
+      });
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
       this.autoDone = reduced || !("IntersectionObserver" in window);
       el.querySelectorAll(".ir-end").forEach(b => b.addEventListener("click", () => {
         this.autoDone = true;
         this.stop(true);
+        this.clearTouchInfo();
         this.li = +b.dataset.li;
         this.updateState(true);
       }));
       $(".ir-lam").addEventListener("input", e => {
         this.autoDone = true;
         this.stop(true);
+        this.clearTouchInfo();
         this.li = +e.target.value;
         this.updateState(true);
       });
       $(".ir-replay").addEventListener("click", () => {
         this.autoDone = true;
+        this.clearTouchInfo();
         this.animating ? this.stop(true) : this.run();
       });
       this.lastW = 0;
@@ -221,12 +242,14 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
         this.buildSvg();
         this.updateState(false);
         this.lockVocabHeight();
+        this.checkScroll();
         if (!this.autoDone) this.prepAnim();
       }).observe(el);
       this.lastW = el.clientWidth;
       this.buildSvg();
       this.updateState(false);
       this.lockVocabHeight();
+      this.checkScroll();
       if (!this.autoDone) {
         this.prepAnim();
         const io = new IntersectionObserver(entries => {
@@ -309,15 +332,27 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
         this._nodeEls[k] = { g: el, sc: el.querySelector(".ir-nscale") };
         const n = k === "" ? P.root : P.by[k];
         el.addEventListener("pointerenter", e => {
-          if (el.classList.contains("is-off")) return;
+          if (e.pointerType === "touch" || isTouch() || el.classList.contains("is-off")) return;
           this.setHighlight(n.root ? null : n.key);
           this.tipNode(e, n);
         });
         el.addEventListener("pointermove", e => {
-          if (el.classList.contains("is-off")) return;
+          if (e.pointerType === "touch" || isTouch() || el.classList.contains("is-off")) return;
           this.tipNode(e, n);
         });
-        el.addEventListener("pointerleave", () => { this.setHighlight(null); this.pop.hidden = true; });
+        el.addEventListener("pointerleave", e => {
+          if (e.pointerType === "touch" || isTouch()) return;
+          this.setHighlight(null); this.pop.hidden = true;
+        });
+        let downPt = null, downType = "mouse";
+        el.addEventListener("pointerdown", e => { downPt = [e.clientX, e.clientY]; downType = e.pointerType || "mouse"; });
+        el.addEventListener("click", e => {
+          if (el.classList.contains("is-off")) return;
+          if (downPt && Math.hypot(e.clientX - downPt[0], e.clientY - downPt[1]) > 6) return;
+          if (downType !== "touch" && !isTouch()) return;
+          if (this.pinnedKey === n.key) { this.clearTouchInfo(); return; }
+          this.showTouchInfo(n);
+        });
       });
     }
     updateState(animateDiff = false) {
@@ -544,8 +579,14 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
       this.prevVocabKeys = new Set(toks.map(n => n.key));
       setEl.querySelectorAll(".ir-vtok").forEach(chip => {
         const k = chip.dataset.k;
-        chip.addEventListener("pointerenter", () => this.setHighlight(k));
-        chip.addEventListener("pointerleave", () => this.setHighlight(null));
+        chip.addEventListener("pointerenter", e => { if (e.pointerType === "touch" || isTouch()) return; this.setHighlight(k); });
+        chip.addEventListener("pointerleave", e => { if (e.pointerType === "touch" || isTouch()) return; this.setHighlight(null); });
+        chip.addEventListener("click", () => {
+          if (!isTouch()) return;
+          if (this.pinnedKey === k) { this.clearTouchInfo(); return; }
+          const n = buildTrie(this.T).by[k];
+          if (n) this.showTouchInfo(n);
+        });
       });
     }
     setHighlight(key) {
@@ -580,17 +621,27 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
       }
       this.el.querySelectorAll(".ir-vtok").forEach(c => c.classList.toggle("hi", c.dataset.k === key));
     }
+    nodeHtml(n) {
+      if (n.root) return `Root (empty string). Search starts from all 256 single bytes.`;
+      const s = this.state(n);
+      const next = (s.grid || []).filter(q => q[1] >= 50).map(q => esc(byteLabel(q[0])));
+      return `<code>${esc(n.str)}</code> · ${s.token ? "<b>token</b>" : "prefix only"} <span class="k">(token prob. ${fmtP(s.p_token)})</span>`
+        + `<br><span class="k">next kept bytes:</span> ${next.length ? `<code>${next.slice(0, 10).join(" ")}</code>${next.length > 10 ? ` +${next.length - 10}` : ""}` : "none (leaf)"}`;
+    }
+    showTouchInfo(n) {
+      this.pinnedKey = n.key;
+      this.setHighlight(n.root ? null : n.key);
+      this.touchInfo.innerHTML = `<div>${this.nodeHtml(n)}</div><button type="button" class="ir-touch-close" aria-label="Close">×</button>`;
+      this.touchInfo.hidden = false;
+      this.touchInfo.querySelector(".ir-touch-close").addEventListener("click", () => this.clearTouchInfo());
+    }
+    clearTouchInfo() {
+      this.pinnedKey = null;
+      if (this.touchInfo) this.touchInfo.hidden = true;
+      this.setHighlight(null);
+    }
     tipNode(e, n) {
-      let html;
-      if (n.root) {
-        html = `Root (empty string). Search starts from all 256 single bytes.`;
-      } else {
-        const s = this.state(n);
-        const next = (s.grid || []).filter(q => q[1] >= 50).map(q => esc(byteLabel(q[0])));
-        html = `<code>${esc(n.str)}</code> · ${s.token ? "<b>token</b>" : "prefix only"} <span class="k">(token prob. ${fmtP(s.p_token)})</span>`
-          + `<br><span class="k">next kept bytes:</span> ${next.length ? `<code>${next.slice(0, 10).join(" ")}</code>${next.length > 10 ? ` +${next.length - 10}` : ""}` : "none (leaf)"}`;
-      }
-      this.pop.innerHTML = html; this.pop.hidden = false;
+      this.pop.innerHTML = this.nodeHtml(n); this.pop.hidden = false;
       const er = this.el.getBoundingClientRect(), pw = this.pop.offsetWidth, ph = this.pop.offsetHeight;
       let left = e.clientX - er.left + 14, top = e.clientY - er.top + 16;
       if (left + pw > er.width) left = Math.max(0, e.clientX - er.left - pw - 14);
@@ -732,13 +783,20 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
       this.defaultHighlight = this.defaultArc(shown, on);
 
       const box = $(".ir-surface"), svg = box.querySelector("svg"), N = this.raw.length;
-      const W0 = Math.max(360, (box.clientWidth || 720) - 20), cw = Math.max(24, Math.min(48, (W0 - 16) / N)), W = Math.max(W0, cw * N + 16);
-      const maxLen = Math.max(1, ...shown.map(a => a.k - a.j)), hU = Math.min(26, 124 / Math.sqrt(maxLen));
-      const base = 14 + hU * Math.sqrt(maxLen), H = base + 30, ox = (W - cw * N) / 2, X = i => ox + i * cw;
+      const avail = box.clientWidth || 720;
+      const minCw = avail < 640 ? 11.5 : 24;
+      const pad = avail < 640 ? 8 : 16;
+      const cw = Math.max(minCw, Math.min(48, (avail - pad) / N));
+      const W = Math.max(avail, cw * N + pad);
+      const maxLen = Math.max(1, ...shown.map(a => a.k - a.j));
+      const hScale = avail < 640 ? Math.max(0.68, avail / 620) : 1;
+      const hU = Math.min(26, 124 / Math.sqrt(maxLen)) * hScale;
+      const base = 12 + hU * Math.sqrt(maxLen), H = base + 28, ox = (W - cw * N) / 2, X = i => ox + i * cw;
+      const bfs = cw < 15 ? 10.5 : cw < 20 ? 12 : 14;
       svg.setAttribute("width", W); svg.setAttribute("height", H);
 
       const dd = a => {
-        const x0 = X(a.j) + 2, x1 = X(a.k) - 2, hh = hU * Math.sqrt(a.k - a.j);
+        const x0 = X(a.j) + (cw < 16 ? 1 : 2), x1 = X(a.k) - (cw < 16 ? 1 : 2), hh = hU * Math.sqrt(a.k - a.j);
         return `M${x0},${base} C${x0},${base - hh * 1.33} ${x1},${base - hh * 1.33} ${x1},${base}`;
       };
       this.arcD = dd;
@@ -752,16 +810,22 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
       })) {
         const sel = on.has(a.j + ":" + a.k);
         o += `<path${sel ? ' class="ir-win"' : ""} d="${dd(a)}" fill="none" stroke="${sel ? "var(--orange)" : "var(--faint)"}" stroke-width="${sel ? 2.6 : 1.15}" stroke-linecap="round" pointer-events="none"/>`;
-        o += `<path data-i="${shown.indexOf(a)}" d="${dd(a)}" fill="none" stroke="transparent" stroke-width="10" pointer-events="stroke" style="cursor:pointer"/>`;
+        o += `<path data-i="${shown.indexOf(a)}" d="${dd(a)}" fill="none" stroke="transparent" stroke-width="12" pointer-events="stroke" style="cursor:pointer"/>`;
       }
-      for (const q of path) o += `<line class="ir-cut" x1="${X(q[1])}" x2="${X(q[1])}" y1="${base}" y2="${base + 24}" stroke="var(--orange)" stroke-width="1.3"/>`;
-      for (let i = 0; i < N; i++) o += `<text x="${(X(i) + X(i + 1)) / 2}" y="${base + 18}" text-anchor="middle" font-size="14" font-family="${MONO}" fill="var(--ink)">${esc(byteLabel(this.raw[i]))}</text>`;
+      for (const q of path) o += `<line class="ir-cut" x1="${X(q[1])}" x2="${X(q[1])}" y1="${base}" y2="${base + 22}" stroke="var(--orange)" stroke-width="1.3"/>`;
+      for (let i = 0; i < N; i++) o += `<text x="${(X(i) + X(i + 1)) / 2}" y="${base + 17}" text-anchor="middle" font-size="${bfs}" font-family="${MONO}" fill="var(--ink)">${esc(byteLabel(this.raw[i]))}</text>`;
       svg.innerHTML = o + `<g class="hil" pointer-events="none"></g>`;
 
       svg.querySelectorAll("path[data-i]").forEach(p => {
         const a = shown[+p.dataset.i];
-        p.addEventListener("pointerenter", () => { this.finishIntro(); this.hover = a; this.paintHi(); this.drawScore(); });
-        p.addEventListener("pointerleave", () => { this.hover = null; this.paintHi(); this.drawScore(); });
+        p.addEventListener("pointerenter", e => { if (e.pointerType === "touch" || isTouch()) return; this.finishIntro(); this.hover = a; this.paintHi(); this.drawScore(); });
+        p.addEventListener("pointerleave", e => { if (e.pointerType === "touch" || isTouch()) return; this.hover = null; this.paintHi(); this.drawScore(); });
+        p.addEventListener("click", () => {
+          if (!isTouch()) return;
+          this.finishIntro();
+          this.hover = this.hover === a ? null : a;
+          this.paintHi(); this.drawScore();
+        });
       });
 
       const chips = (segs, cls) => segs.map((q, i) => `<span class="ir-tok ${cls}${i % 2}" data-span="${q[0]}:${q[1]}">${visHtml(show(this.raw.subarray(q[0], q[1])))}</span>`).join("");
@@ -791,7 +855,7 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
       const box = this.el.querySelector(".ir-score"), a = this.hover || this.defaultHighlight;
       if (!a) { box.innerHTML = ""; return; }
       const c = a.c;
-      const prefix = this.hover ? "" : `<span style="color:var(--muted);font-size:12px">Example (hover any arc):</span>`;
+      const prefix = this.hover ? "" : `<span style="color:var(--muted);font-size:12px">Example (${isTouch() ? "tap" : "hover"} any arc):</span>`;
       const ctxPart = c
         ? `<span>+</span><span>context after <code style="outline:1.5px solid var(--violet)">${esc(c.str)}</code> <span class="ir-num v">${sgn(a.dot)}</span></span>`
         : `<span style="color:var(--muted)">(start of text, no prior context)</span>`;

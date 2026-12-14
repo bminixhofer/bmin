@@ -19,7 +19,7 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
 .ip-hint{font-size:12px;color:var(--muted)}
 .ip-wrap{position:relative}
 .ip-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.ip-scroll svg{display:block;width:100%;min-width:720px;height:auto}
+.ip-scroll svg{display:block;width:100%;min-width:640px;height:auto}
 .ip-fade{display:none;position:absolute;top:0;right:0;bottom:0;width:34px;pointer-events:none;background:linear-gradient(to right,transparent,var(--bg))}
 .ip-scroll-hint{display:none;font-size:12px;color:var(--muted);text-align:right;margin-top:4px}
 .ip-wrap.can-scroll .ip-fade,.ip-wrap.can-scroll .ip-scroll-hint{display:block}
@@ -36,9 +36,18 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
 .ints-pipeline .ip-f.is-peeking:hover .ip-f-peek{fill:var(--ink)}
 .ip-tip{position:absolute;z-index:5;max-width:265px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:7px 10px;font-size:13px;line-height:1.4;box-shadow:0 4px 16px rgba(0,0,0,.14);pointer-events:none}
 .ip-tip .jump{display:block;margin-top:4px;font-size:11.5px;color:var(--muted)}
+.ip-inspect{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;padding:8px 11px;border:1px solid var(--rule);border-radius:8px;background:var(--card);font-size:13px;line-height:1.4}
+.ip-inspect[hidden]{display:none}
+.ip-inspect-txt{flex:1;min-width:180px}
+.ip-inspect-act{display:inline-flex;align-items:center;gap:6px;flex:none}
+.ip-inspect-btn{font:inherit;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;text-decoration:none !important;white-space:nowrap}
+.ip-inspect-close{font:inherit;font-size:15px;line-height:1;width:24px;height:24px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--muted);cursor:pointer;display:grid;place-items:center}
 
 .ip-code-card{margin-top:8px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);overflow:hidden}
 .ip-code{margin:0 !important;padding:8px 0 !important;border:0 !important;border-radius:0 !important;background:transparent !important;font:12.5px/1.5 "Noto Sans Mono",ui-monospace,monospace !important;overflow-x:auto}
+.ints-pipeline.is-mobile .ip-code{font-size:11px !important;line-height:1.55 !important}
+.ints-pipeline.is-mobile .ip-line{padding:1px 10px}
+.ints-pipeline.is-mobile .ip-c{display:none}
 .ip-line{display:block;padding:0.5px 14px 0.5px 14px;border-left:4px solid transparent;white-space:pre;transition:background .12s,opacity .12s,border-left-color .12s}
 .ip-line[data-href]{cursor:pointer}
 .ip-line.has-k{background:color-mix(in srgb,var(--lc) var(--tint),var(--bg));border-left-color:var(--lc)}
@@ -160,6 +169,7 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
       + text("generated one token at a time", CW / 2, 127, "font-size:11px;font-style:italic;fill:var(--muted);text-anchor:middle"),
   };
   const RW = [[COL(5) + CW / 2, 350], [COL(5) + CW / 2, 428], [COL(1) - 10, 428], [COL(1) - 10, 138], [COL(0) + CW + 1, 138]];
+  const isTouchDevice = () => matchMedia("(hover: none), (pointer: coarse)").matches;
 
   function buildIntCode(L) {
     return [
@@ -195,27 +205,107 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
 
   class Widget {
     constructor(el) {
-      Object.assign(this, { el, mode: el.dataset.mode === "fixed" ? 0 : 1, t: 0, raf: 0, last: 0, hi: null });
+      Object.assign(this, { el, mode: el.dataset.mode === "fixed" ? 0 : 1, t: 0, raf: 0, last: 0, hi: null, mobile: false, pinned: null });
       this.t = this.mode ? T : 0;
       this.links = {
-        space: el.dataset.linkSpace || "#training-the-int-on-1-000-tokenizers",
-        vocab: el.dataset.linkVocab || "#one-network-any-tokenizer",
-        tok: el.dataset.linkTok || "#one-network-any-tokenizer",
+        space: el.dataset.linkSpace || "#the-tokenizer-space",
+        vocab: el.dataset.linkVocab || "#representing-a-tokenizer",
+        tok: el.dataset.linkTok || "#representing-a-tokenizer",
         emb: el.dataset.linkEmb || "#embedding-prediction-hypernetwork",
-        rl: el.dataset.linkRl || "#learning-the-tokenizer-end-to-end",
+        rl: el.dataset.linkRl || "#how-does-end-to-end-training-work",
       };
-      const g = (k, body, extra = "") => `<g transform="translate(${B[k][0]} ${B[k][1]})"><g ${extra}>${body}</g></g>`;
-      const xe = COL(3) + CW / 2, xt = COL(4) + CW / 2, xo = COL(5) + CW / 2;
-      const spX = COL(0) + CW / 2, tokLeft = COL(2) + CW * 0.38, tokRight = COL(2) + CW * 0.68;
       el.innerHTML = `
 <div class="ip-top">
   <div class="ip-top-left">
     <div class="ip-seg" role="group" aria-label="Model"><button data-m="0">Subword LLM</button><button data-m="1">INT LLM</button></div>
     <span class="ip-sub"></span>
   </div>
-  <span class="ip-hint">Hover diagram or code to link parts · click to jump to section</span>
+  <span class="ip-hint"></span>
 </div>
-<div class="ip-wrap"><div class="ip-scroll"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Subword LLM versus INT LLM">
+<div class="ip-wrap"><div class="ip-scroll"></div><div class="ip-fade"></div><div class="ip-scroll-hint">swipe diagram →</div></div>
+<div class="ip-inspect" hidden></div>
+<div class="ip-code-card"><pre class="ip-code"><code></code></pre></div>
+<div class="ip-tip" hidden></div>`;
+
+      const $ = s => el.querySelector(s);
+      el.querySelectorAll(".ip-seg button").forEach(b => b.addEventListener("click", () => {
+        this.userInteracted = true; clearTimeout(this.autoTimer);
+        this.clearInspect();
+        this.set({ mode: +b.dataset.m });
+      }));
+
+      // Dismiss mobile inspect bar when tapping outside the widget.
+      document.addEventListener("pointerdown", e => {
+        if (this.pinned && !el.contains(e.target)) this.clearInspect();
+      });
+
+      const sc = $(".ip-scroll"), wrap = $(".ip-wrap");
+      const checkScroll = () => wrap.classList.toggle("can-scroll", sc.scrollWidth - sc.clientWidth - sc.scrollLeft > 8);
+      this.checkScroll = checkScroll;
+      sc.addEventListener("scroll", checkScroll, { passive: true });
+
+      const syncLayout = () => {
+        const mob = el.clientWidth > 0 && el.clientWidth < 680;
+        const touch = isTouchDevice() || mob;
+        $(".ip-hint").textContent = touch
+          ? "Tap a part to highlight & inspect"
+          : "Hover diagram or code to link parts · click to jump to section";
+        if (mob !== this.mobile) {
+          this.mobile = mob;
+          el.classList.toggle("is-mobile", mob);
+          this.syncCodeHeight();
+        }
+        checkScroll();
+      };
+      new ResizeObserver(syncLayout).observe(el);
+
+      el.intsPipeline = { set: s => this.set(s) };
+
+      this.mobile = el.clientWidth > 0 && el.clientWidth < 680;
+      el.classList.toggle("is-mobile", this.mobile);
+      $(".ip-hint").textContent = (isTouchDevice() || this.mobile)
+        ? "Tap a part to highlight & inspect"
+        : "Hover diagram or code to link parts · click to jump to section";
+      this.buildDiagram();
+      this.syncCodeHeight();
+
+      const targetMode = el.dataset.mode === "fixed" ? 0 : 1;
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      this.userInteracted = false;
+      this.autoTimer = 0;
+      if (targetMode === 1 && !reduced && "IntersectionObserver" in window) {
+        this.set({ mode: 0, instant: true });
+        const io = new IntersectionObserver(entries => {
+          if (!entries.some(e => e.isIntersecting)) return;
+          io.disconnect();
+          if (this.userInteracted) return;
+          this.autoTimer = setTimeout(() => { if (!this.userInteracted) this.set({ mode: 1 }); }, 350);
+        }, { threshold: 0.28 });
+        io.observe(el);
+      } else {
+        this.set({ mode: targetMode, instant: true });
+      }
+      checkScroll();
+    }
+
+    syncCodeHeight() {
+      const codeBox = this.el.querySelector(".ip-code");
+      const prevMode = this.mode;
+      codeBox.style.minHeight = "";
+      this.mode = 1;
+      this.renderCode();
+      const h = codeBox.offsetHeight;
+      this.mode = prevMode;
+      this.renderCode();
+      if (h > 0) codeBox.style.minHeight = h + "px";
+    }
+
+    buildDiagram() {
+      const el = this.el, $ = s => el.querySelector(s), sc = $(".ip-scroll"), tip = $(".ip-tip");
+      const g = (k, body, extra = "") => `<g transform="translate(${B[k][0]} ${B[k][1]})"><g ${extra}>${body}</g></g>`;
+      const xe = COL(3) + CW / 2, xt = COL(4) + CW / 2, xo = COL(5) + CW / 2;
+      const spX = COL(0) + CW / 2, tokLeft = COL(2) + CW * 0.38, tokRight = COL(2) + CW * 0.68;
+      sc.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Subword LLM versus INT LLM">
 <rect class="ip-zl" x="5" y="10" width="608" height="394" rx="14"/>
 <rect x="617" y="10" width="404" height="394" rx="14" style="fill:var(--bluez)"/>
 <rect class="ip-zr" x="5" y="10" width="608" height="394" rx="14" style="fill:none;stroke:var(--red);stroke-width:2.5"/>
@@ -234,27 +324,33 @@ ${KEYS.map(k => g(k, fixed[k](), `class="ip-f ip-panel" data-k="${k}" data-tip="
 ${g("tf", other.tf(), `class="ip-panel" data-k="tf" data-tip="tf"`)}${g("inp", other.inp())}${g("out", other.out())}
 <g class="ip-flow" data-k="space"><polyline class="ip-rw" style="fill:none;stroke:var(--green);stroke-width:2.5;stroke-dasharray:8 6"/><g class="ip-rwh"></g>
 ${text("reward from the LLM, via RL", (COL(1) + xo) / 2, 421, "font-weight:700;fill:var(--green);text-anchor:middle", "ip-rwl")}</g>
-</svg></div><div class="ip-fade"></div><div class="ip-scroll-hint">scroll diagram →</div></div>
-<div class="ip-code-card"><pre class="ip-code"><code></code></pre></div>
-<div class="ip-tip" hidden></div>`;
+</svg>`;
 
-      const $ = s => el.querySelector(s);
-      el.querySelectorAll(".ip-seg button").forEach(b => b.addEventListener("click", () => {
-        this.userInteracted = true; clearTimeout(this.autoTimer);
-        this.set({ mode: +b.dataset.m });
-      }));
-
-      const tip = $(".ip-tip");
       el.querySelectorAll("[data-tip]").forEach(p => {
         const k = p.dataset.k, isFixed = p.classList.contains("ip-f");
         const link = el.dataset["link" + k[0].toUpperCase() + k.slice(1)];
         if (link) p.dataset.link = link;
-        p.addEventListener("click", () => {
-          if (isFixed && this.mode === 1) { this.set({ mode: 0 }); return; }
+        let downPt = null, downType = "mouse";
+        p.addEventListener("pointerdown", e => { downPt = [e.clientX, e.clientY]; downType = e.pointerType || "mouse"; });
+        p.addEventListener("click", e => {
+          if (downPt && Math.hypot(e.clientX - downPt[0], e.clientY - downPt[1]) > 6) return;
+          const peeking = isFixed && this.mode === 1;
+          const touchLike = downType === "touch" || isTouchDevice() || this.mobile;
+          if (touchLike) {
+            const key = `${k}:${peeking ? "peek" : "main"}`;
+            if (this.pinned === key) { this.clearInspect(); return; }
+            this.showInspect(key, k, TIPS[p.dataset.tip], peeking ? null : link, peeking);
+            return;
+          }
+          if (peeking) { this.set({ mode: 0 }); return; }
           if (link) location.hash = link.replace(/^#/, "");
         });
-        p.addEventListener("pointerenter", () => this.setHighlight(k));
+        p.addEventListener("pointerenter", e => {
+          if (e.pointerType === "touch" || isTouchDevice()) return;
+          this.setHighlight(k);
+        });
         p.addEventListener("pointermove", e => {
+          if (e.pointerType === "touch" || isTouchDevice()) return;
           const peeking = isFixed && this.mode === 1;
           tip.innerHTML = peeking
             ? `${TIPS[p.dataset.tip]}<span class="jump">Click to switch to Subword LLM</span>`
@@ -264,40 +360,40 @@ ${text("reward from the LLM, via RL", (COL(1) + xo) / 2, 421, "font-weight:700;f
           tip.style.left = Math.max(4, Math.min(x + 14, el.clientWidth - tip.offsetWidth - 4)) + "px";
           tip.style.top = y + 18 + "px";
         });
-        p.addEventListener("pointerleave", () => { tip.hidden = true; this.setHighlight(null); });
+        p.addEventListener("pointerleave", e => {
+          if (e.pointerType === "touch" || isTouchDevice()) return;
+          tip.hidden = true;
+          if (!this.pinned) this.setHighlight(null);
+        });
       });
-
-      const sc = $(".ip-scroll"), wrap = $(".ip-wrap");
-      const checkScroll = () => wrap.classList.toggle("can-scroll", sc.scrollWidth - sc.clientWidth - sc.scrollLeft > 8);
-      sc.addEventListener("scroll", checkScroll, { passive: true });
-      new ResizeObserver(checkScroll).observe(sc);
 
       this.f = KEYS.map(k => $(`.ip-f[data-k=${k}]`));
       this.i = KEYS.map(k => $(`.ip-i[data-k=${k}]`));
-      el.intsPipeline = { set: s => this.set(s) };
+      if (this.hi) this.setHighlight(this.hi);
+    }
 
-      const codeBox = $(".ip-code");
-      // Measure INT code height up front so morphing Subword -> INT causes zero layout shift.
-      this.mode = 1;
-      this.renderCode();
-      codeBox.style.minHeight = codeBox.offsetHeight + "px";
-      const targetMode = el.dataset.mode === "fixed" ? 0 : 1;
-      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      this.userInteracted = false;
-      this.autoTimer = 0;
-      if (targetMode === 1 && !reduced && "IntersectionObserver" in window) {
-        this.set({ mode: 0, instant: true });
-        const io = new IntersectionObserver(entries => {
-          if (!entries.some(e => e.isIntersecting)) return;
-          io.disconnect();
-          if (this.userInteracted) return;
-          this.autoTimer = setTimeout(() => { if (!this.userInteracted) this.set({ mode: 1 }); }, 350);
-        }, { threshold: 0.28 });
-        io.observe(el);
-      } else {
-        this.set({ mode: targetMode, instant: true });
+    showInspect(pinKey, part, textStr, link, isPeeking) {
+      this.pinned = pinKey;
+      this.setHighlight(part);
+      const bar = this.el.querySelector(".ip-inspect");
+      let act = "";
+      if (isPeeking) {
+        act = `<button type="button" class="ip-inspect-btn" data-act="subword">Switch to Subword LLM</button>`;
+      } else if (link) {
+        act = `<a class="ip-inspect-btn" href="${link}">Jump to section ↓</a>`;
       }
-      checkScroll();
+      bar.innerHTML = `<span class="ip-inspect-txt">${textStr}</span><span class="ip-inspect-act">${act}<button type="button" class="ip-inspect-close" aria-label="Close">×</button></span>`;
+      bar.hidden = false;
+      const sw = bar.querySelector("[data-act=subword]");
+      if (sw) sw.addEventListener("click", () => { this.clearInspect(); this.set({ mode: 0 }); });
+      bar.querySelector(".ip-inspect-close").addEventListener("click", () => this.clearInspect());
+    }
+
+    clearInspect() {
+      this.pinned = null;
+      const bar = this.el.querySelector(".ip-inspect");
+      if (bar) bar.hidden = true;
+      this.setHighlight(null);
     }
 
     setHighlight(part) {
@@ -321,11 +417,29 @@ ${text("reward from the LLM, via RL", (COL(1) + xo) / 2, 421, "font-weight:700;f
       }).join("");
       codeEl.querySelectorAll(".ip-line[data-part]").forEach(row => {
         const part = row.dataset.part, href = row.dataset.href;
-        row.addEventListener("pointerenter", () => this.setHighlight(part));
-        row.addEventListener("pointerleave", () => this.setHighlight(null));
-        if (href) row.addEventListener("click", e => {
+        let downPt = null, downType = "mouse";
+        row.addEventListener("pointerdown", e => { downPt = [e.clientX, e.clientY]; downType = e.pointerType || "mouse"; });
+        row.addEventListener("pointerenter", e => {
+          if (e.pointerType === "touch" || isTouchDevice()) return;
+          this.setHighlight(part);
+        });
+        row.addEventListener("pointerleave", e => {
+          if (e.pointerType === "touch" || isTouchDevice()) return;
+          if (!this.pinned) this.setHighlight(null);
+        });
+        row.addEventListener("click", e => {
+          const touchLike = downType === "touch" || isTouchDevice() || this.mobile;
+          if (downPt && Math.hypot(e.clientX - downPt[0], e.clientY - downPt[1]) > 6) { e.preventDefault(); return; }
+          if (touchLike) {
+            e.preventDefault();
+            const key = `code:${part}`;
+            if (this.pinned === key) { this.clearInspect(); return; }
+            const tipKey = part === "tf" ? "tf" : part + (this.mode ? "1" : "0");
+            this.showInspect(key, part, TIPS[tipKey] || "", href, false);
+            return;
+          }
           if (e.target.closest("a")) return;
-          location.hash = href.replace(/^#/, "");
+          if (href) location.hash = href.replace(/^#/, "");
         });
       });
       if (this.hi) this.setHighlight(this.hi);
