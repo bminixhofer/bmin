@@ -169,7 +169,7 @@ On the right-hand panel, we see what happens if we swap Qwen3's original tokeniz
 
 # Conclusion
 
-With INTs, we aimed to expand our collective horizons on subword tokenizers: they don't have to be completely detached from the LLM; we can make them a neural module, and we can even train them end-to-end. I'm very excited to see more research in this direction, mapping out the space between subword LLMs, INT LLMs, and LTLMs. We share some ideas in the paper on improving INTs further which could be a good starting point. Our code, trained INTs, and paper with full details are public!
+With INTs, we aimed to expand our collective horizons on subword tokenizers: they don't have to be completely detached from the LLM; we can make them a neural module, and we can even train them end-to-end! I'm very excited to see more research in this direction, mapping out the space between subword LLMs, INT LLMs, and LTLMs. We share some ideas in the paper on improving INTs further which could be a good starting point. Our code, trained INTs, and paper with full details are public.
 
 This is joint work with Clara Meister, Omer Goldman, Anna Korhonen, and Edoardo M. Ponti.
 
