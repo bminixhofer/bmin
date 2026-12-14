@@ -163,18 +163,18 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
 
   function buildIntCode(L) {
     return [
-      { part: "space", add: 1, lc: "var(--green)", g: "+", href: L.space, html: `<a class="k-space" href="${L.space}">e</a>, Σ = <a class="k-space" href="${L.space}">embedding</a>["Llama 3"], Σ0              <span class="ip-c"># start at the LLM's own tokenizer</span>` },
+      { part: "space", add: 1, lc: "var(--green)", g: "+", href: L.space, html: `<a class="k-space" href="${L.space}">μ</a>, Σ = <a class="k-space" href="${L.space}">μ_ref</a>, Σ_0                                <span class="ip-c"># start at the LLM's own tokenizer</span>` },
       { g: " ", html: `for texts in task_data:` },
-      { part: "space", add: 1, lc: "var(--green)", g: "+", href: L.rl, html: `    base = <span class="k-tf">llm.loss</span>(llama3.encode(texts))    <span class="ip-c"># baseline with fixed tokenizer</span>` },
       { part: "space", add: 1, lc: "var(--green)", g: "+", href: L.rl, html: `    rewards = []` },
-      { part: "space", add: 1, lc: "var(--green)", g: "+", href: L.rl, html: `    for <span class="k-space">e_i</span> in sample(N(<span class="k-space">e</span>, Σ), 16):          <span class="ip-c"># sample 16 tokenizers near e</span>` },
-      { part: "vocab", add: 1, lc: "var(--teal)", g: "+", href: L.vocab, html: `        <span class="k-vocab">vocab</span>  = <a class="k-vocab" href="${L.vocab}">F_θ</a>(<span class="k-space">e_i</span>)                    <span class="ip-c"># vocabulary via BFS over bytes</span>` },
-      { part: "tok", add: 1, lc: "var(--orange)", g: "+", href: L.tok, html: `        <span class="k-tok">tokens</span> = <a class="k-tok" href="${L.tok}">G_θ</a>(texts, <span class="k-vocab">vocab</span>, <span class="k-space">e_i</span>)      <span class="ip-c"># Uni-context-gram encoding</span>` },
-      { part: "emb", add: 1, lc: "var(--purple)", g: "+", href: L.emb, html: `        <span class="k-emb">emb</span>    = <a class="k-emb" href="${L.emb}">f_φ</a>(<span class="k-vocab">vocab</span>, <span class="k-space">e_i</span>)             <span class="ip-c"># hypernetwork token embeddings</span>` },
-      { part: "tf", lc: "var(--blue)", g: " ", html: `        loss   = <span class="k-tf">llm.loss</span>(<span class="k-tok">tokens</span>, <span class="k-emb">emb</span>)       <span class="ip-c"># Transformer forward pass</span>` },
+      { part: "space", add: 1, lc: "var(--green)", g: "+", href: L.rl, html: `    for <span class="k-space">e_i</span>, texts_i in zip(sample(N(<span class="k-space">μ</span>, Σ), B), split(texts, B)):` },
+      { part: "space", add: 1, lc: "var(--green)", g: "+", href: L.rl, html: `        with no_grad(): base = <span class="k-tf">llm.loss</span>(orig.encode(texts_i))` },
+      { part: "vocab", add: 1, lc: "var(--teal)", g: "+", href: L.vocab, html: `        <span class="k-vocab">vocab</span>  = <a class="k-vocab" href="${L.vocab}">F_θ</a>(<span class="k-space">e_i</span>)                          <span class="ip-c"># vocabulary via BFS over bytes</span>` },
+      { part: "tok", add: 1, lc: "var(--orange)", g: "+", href: L.tok, html: `        <span class="k-tok">tokens</span> = <a class="k-tok" href="${L.tok}">G_θ</a>(texts_i, <span class="k-vocab">vocab</span>, <span class="k-space">e_i</span>)          <span class="ip-c"># Uni-context-gram encoding</span>` },
+      { part: "emb", add: 1, lc: "var(--purple)", g: "+", href: L.emb, html: `        <span class="k-emb">emb</span>    = <a class="k-emb" href="${L.emb}">f_φ</a>(<span class="k-vocab">vocab</span>, <span class="k-space">e_i</span>)                   <span class="ip-c"># hypernetwork token embeddings</span>` },
+      { part: "tf", lc: "var(--blue)", g: " ", html: `        loss   = <span class="k-tf">llm.loss</span>(<span class="k-tok">tokens</span>, <span class="k-emb">emb</span>)             <span class="ip-c"># Transformer forward pass</span>` },
       { part: "space", add: 1, lc: "var(--green)", g: "+", href: L.rl, html: `        rewards.append((<span class="k-space">e_i</span>, log(base / loss)))` },
-      { part: "tf", lc: "var(--blue)", g: " ", html: `        <span class="k-tf">loss.backward()</span>                      <span class="ip-c"># backprop into Transformer &amp; f_φ</span>` },
-      { part: "space", add: 1, lc: "var(--green)", g: "+", href: L.rl, html: `    <span class="k-space">e</span>, Σ = <a class="k-space" href="${L.rl}">update_rl</a>(<span class="k-space">e</span>, Σ, rewards)          <span class="ip-c"># natural policy gradient (xNES)</span>` },
+      { part: "tf", lc: "var(--blue)", g: " ", html: `        <span class="k-tf">loss.backward()</span>                            <span class="ip-c"># backprop into Transformer &amp; f_φ</span>` },
+      { part: "space", add: 1, lc: "var(--green)", g: "+", href: L.rl, html: `    <span class="k-space">μ</span>, Σ = <a class="k-space" href="${L.rl}">update_rl</a>(<span class="k-space">μ</span>, Σ, rewards)                <span class="ip-c"># natural policy gradient (xNES)</span>` },
       { part: "tf", lc: "var(--blue)", g: " ", html: `    <span class="k-tf">optimizer.step()</span>` },
     ];
   }
@@ -186,7 +186,7 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
       { part: "emb", lc: "var(--purple)", g: " ", html: `<span class="k-emb">emb</span>   = llm.emb_table                        <span class="ip-c"># one learned vector per token</span>` },
       { g: " ", html: `` },
       { g: " ", html: `for texts in task_data:` },
-      { part: "tok", lc: "var(--grey)", g: " ", html: `    <span class="k-fixed">tokens</span> = tok.encode(texts, <span class="k-fixed">vocab</span>)        <span class="ip-c"># BPE, Unigram, …</span>` },
+      { part: "tok", lc: "var(--grey)", g: " ", html: `    <span class="k-fixed">tokens</span> = tok.encode(texts)               <span class="ip-c"># BPE, Unigram, …</span>` },
       { part: "tf", lc: "var(--blue)", g: " ", html: `    loss   = <span class="k-tf">llm.loss</span>(<span class="k-fixed">tokens</span>, <span class="k-emb">emb</span>)           <span class="ip-c"># Transformer forward pass</span>` },
       { part: "tf", lc: "var(--blue)", g: " ", html: `    <span class="k-tf">loss.backward()</span>                          <span class="ip-c"># backprop into Transformer &amp; emb</span>` },
       { part: "tf", lc: "var(--blue)", g: " ", html: `    <span class="k-tf">optimizer.step()</span>` },
