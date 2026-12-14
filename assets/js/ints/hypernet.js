@@ -301,7 +301,7 @@ html[data-theme=dark] .ints-hypernet{${DARK}}
       const st = this.el.querySelector(".ih-ephn-status");
       st.className = "ih-ephn-status ih-status pu";
       st.innerHTML = ex.inOrig
-        ? `<b>✓ Anchored on original row:</b> starts identical to the base model (gate = 0 at step 0).`
+        ? `<b>✓ Anchored on original row:</b> starts identical to the base model (correction = 0 at step 0).`
         : `<b>✓ Predicts on the fly:</b> combines ${pcs.length} original piece embeddings → vector.`;
     }
   }
