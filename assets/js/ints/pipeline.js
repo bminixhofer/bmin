@@ -665,9 +665,8 @@ ${text("reward from the LLM, via RL", this.sketch ? (309 + xo) / 2 : (COL(1) + x
         + text("BPE, Unigram, …", 106, 92, "font-size:12.5px;fill:var(--muted);text-anchor:middle", "m")
         + arrow([[106, 98], [106, 116]], "--arrow")
         + chips(47, 137, "--grey");
-      const tokQ = `<g class="sk-q" transform="translate(202 4)">`
-        + `<circle cx="0" cy="0" r="15" style="fill:var(--green);stroke:var(--bg);stroke-width:3"/>`
-        + `<text x="0" y="6" style="font-size:19px;font-weight:800;fill:var(--bg);text-anchor:middle">?</text></g>`;
+      const tokQ = `<g class="sk-q" transform="translate(106 75)">`
+        + `<text x="0" y="38" style="font-size:112px;font-weight:800;fill:var(--green);text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:12px;stroke-linejoin:round;filter:drop-shadow(0 2px 6px rgba(0,0,0,.16))">?</text></g>`;
       const tfBody = head("Transformer")
         + [0, 1, 2, 3].map(k => rect(20, 38 + k * 16, 120, 10, 4, "fill:var(--bg);stroke:var(--blue);stroke-width:1.5")).join("")
         + arrow([[80, 118], [80, 100]], "--arrow")
@@ -695,7 +694,7 @@ ${arrow([[834, 138], [862, 138]], "--arrow")}
 <g class="ip-flow" data-k="tf">${arrow([[xo, 70], [xo, 24], [xt, 24], [xt, 62]], "--blue", 1)}${arrow([[xt, 24], [xe, 24], [xe, 62]], "--blue", 1)}
 ${text("backprop", (xe + xt) / 2, 16, "font-weight:700;font-size:14.5px;fill:var(--bluetext);text-anchor:middle")}</g>
 ${box(14, 92, 168, 92, "--greyink", "var(--bg)", inpBody)}
-<g transform="translate(228 64)"><g class="ip-panel sk-tok" data-k="tok" data-tip="tok">${rect(0, 0, 212, 150, 10, "fill:var(--bg);stroke:var(--grey);stroke-width:2", "sk-tok-rect")}${tokBody}${tokQ}</g></g>
+<g transform="translate(228 64)"><g class="ip-panel sk-tok" data-k="tok" data-tip="tok">${rect(0, 0, 212, 150, 10, "fill:var(--bg);stroke:var(--grey);stroke-width:2", "sk-tok-rect")}<g class="sk-tok-body">${tokBody}</g>${tokQ}</g></g>
 ${box(486, 64, 160, 150, "--purple", mix("--bg", "--purplefill", .9), head("Embedding Table") + embCells, `class="ip-panel" data-k="emb" data-tip="emb"`)}
 ${box(672, 64, 160, 150, "--blue", mix("--bg", "--bluefill", .9), tfBody, `class="ip-panel" data-k="tf" data-tip="tf"`)}
 ${box(864, 72, 160, 134, "--greyink", "var(--bg)", outBody)}
@@ -791,12 +790,13 @@ ${text("reward from the LLM, via RL", (334 + xo) / 2, 269, "font-weight:700;font
       const tr = $(".sk-tok-rect");
       tr.style.stroke = green > 0.35 ? "var(--green)" : "var(--grey)";
       tr.style.strokeDasharray = green > 0.35 ? "7 5" : "";
-      tr.style.fill = green > 0.01 ? mix("--bg", "--greenfill", 0.25 * green) : "var(--bg)";
+      tr.style.fill = green > 0.01 ? mix("--bg", "--greenfill", 0.35 * green) : "var(--bg)";
+      $(".sk-tok-body").style.opacity = (1 - 0.65 * green).toFixed(3);
 
       const q = $(".sk-q");
       q.style.opacity = sm(qPop * 2.4);
-      const s = 0.5 + 0.5 * backOut(qPop);
-      q.setAttribute("transform", `translate(202 4) scale(${s.toFixed(3)})`);
+      const s = 0.6 + 0.4 * backOut(qPop);
+      q.setAttribute("transform", `translate(106 75) scale(${s.toFixed(3)})`);
 
       const pts = partial(this.rwPath, rl);
       $(".sk-rw").setAttribute("points", rl > 0 ? pts.join(" ") : "");

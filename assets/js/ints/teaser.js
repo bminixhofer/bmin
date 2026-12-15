@@ -153,7 +153,7 @@ html[data-theme=dark] .ints-teaser{${DARK}}
     <input class="its-scrub" type="range" min="0" max="${this.maxStep}" step="10" value="0" aria-label="Training step">
     <span class="its-step-lbl">step <b class="its-step">0</b></span>
   </div>
-  <p class="its-cap">During training, Llama-3.2-1B's vocabulary shrinks from 128k to ~20k tokens. Words and Python keywords stay intact, while multi-character punctuation (<code>(x</code>, <code>):\n</code>, <code>"""</code>, <code>&gt;&gt;&gt;</code>) and indentation split into shorter pieces.</p>
+  <p class="its-cap">During training, Llama-3.2-1B's vocabulary shrinks from 128k to 19k tokens. Words and Python keywords stay intact, while multi-character punctuation (<code>(x</code>, <code>):\n</code>, <code>"""</code>, <code>&gt;&gt;&gt;</code>) and indentation split into shorter pieces.</p>
 </div>`;
 
       const $ = s => el.querySelector(s);
@@ -162,20 +162,27 @@ html[data-theme=dark] .ints-teaser{${DARK}}
       this.cmpBtn = $(".its-cmp");
       this.playBtn.addEventListener("click", () => {
         this.autoPlayed = true;
-        this.setShowOriginal(false);
-        if (this.playing) this.pause();
-        else {
+        if (this.playing) {
+          this.setShowOriginal(false);
+          this.pause();
+        } else {
           if (this.step >= this.maxStep - 1) this.step = 0;
+          this.clearShowOriginal();
           this.play();
         }
       });
       const onScrub = e => {
+        const nextStep = +e.target.value;
         this.autoPlayed = true;
-        this.setShowOriginal(false);
+        this.step = nextStep;
         this.pause();
-        this.step = +e.target.value;
+        this.clearShowOriginal();
         this.render();
       };
+      this.scrub.addEventListener("pointerdown", () => {
+        this.autoPlayed = true;
+        this.pause();
+      });
       this.scrub.addEventListener("input", onScrub);
       this.scrub.addEventListener("change", onScrub);
       this.cmpBtn.addEventListener("click", () => {
@@ -200,6 +207,14 @@ html[data-theme=dark] .ints-teaser{${DARK}}
         }, { threshold: 0.35 });
         io.observe(el);
       }
+    }
+
+    clearShowOriginal() {
+      if (!this.showOriginal) return;
+      this.showOriginal = false;
+      this.cmpBtn.setAttribute("aria-pressed", "false");
+      this.cmpBtn.textContent = "Show original";
+      this._lastRenderKey = null;
     }
 
     setShowOriginal(v) {
