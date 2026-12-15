@@ -175,17 +175,28 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
   class BfsWidget {
     constructor(el, { index, pair }) {
       this.el = el; this.index = index; this.pair = pair;
+      this.noInterp = el.dataset.noInterp === "1";
+      this.noRefs = el.dataset.noRefs === "1";
       this.T = pair.texts[0]; this.li = 0; this.animRaf = null; this.animating = false;
       this.prevVocabKeys = null;
       const last = pair.lambdas.length - 1;
       const aLbl = index.tokenizers[pair.a].label, bLbl = index.tokenizers[pair.b].label;
+      const apiText = this.noInterp ? "vocab = F_θ()" : "vocab = F_θ(e)";
+      const apiHtml = this.noRefs ? "" : `<span class="ir-api">${apiText}</span>`;
+      const miniHtml = this.noRefs ? "" : miniMapHtml("vocab");
+      const barLeft = this.noInterp
+        ? `<span class="ir-stat">Reconstructing <b>${esc(aLbl)}</b></span>`
+        : sliderHtml(aLbl, bLbl, last);
+      const capText = this.noInterp
+        ? `Slice of ${esc(aLbl)}'s BFS trie covering substrings of <code>${visHtml(this.T.text)}</code>. Each filled node adds its path from the root to the vocabulary above. Hover any node or token to trace its path.`
+        : `Slice of the BFS trie covering substrings of <code>${visHtml(this.T.text)}</code>. Each filled node adds its path from the root to the vocabulary above. Hover any node or token to trace its path, or slide toward XLM-R to see <code>plicit</code> appear midway and <code>licit</code>, <code>␣neu</code>, and <code>␣tok</code> replace <code>␣neural</code>, <code>␣token</code>, and <code>izers</code>.`;
       el.innerHTML = `<div class="ir-card">
   <div class="ir-head">
-    <div class="ir-title"><span class="ir-dot-hd"></span><b><i>F</i><sub>θ</sub> vocabulary</b><span class="ir-api">vocab = F_θ(e)</span></div>
-    <div class="ir-head-r"><span class="ir-stat"></span>${miniMapHtml("vocab")}</div>
+    <div class="ir-title"><span class="ir-dot-hd"></span><b><i>F</i><sub>θ</sub> vocabulary</b>${apiHtml}</div>
+    <div class="ir-head-r"><span class="ir-stat"></span>${miniHtml}</div>
   </div>
   <div class="ir-bar">
-    ${sliderHtml(aLbl, bLbl, last)}
+    ${barLeft}
     <button class="ir-btn ir-replay">↻ Play BFS</button>
   </div>
   <div class="ir-surf-wrap"><div class="ir-surface"><svg></svg></div><div class="ir-fade"></div><div class="ir-scroll-hint">scroll trie →</div></div>
@@ -198,10 +209,11 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
     <span class="ir-out-lbl">Output vocab (slice):</span>
     <div class="ir-vset" aria-live="polite"></div>
   </div>
-  <p class="ir-cap">Slice of the BFS trie covering substrings of <code>${visHtml(this.T.text)}</code>; every filled node emits its root-to-node string into the vocabulary set above. Hover any node or token to trace its path, or slide toward XLM-R to see <code>plicit</code> emerge midway and <code>licit</code>, <code>␣neu</code>, and <code>␣tok</code> replace <code>␣neural</code>, <code>␣token</code>, and <code>izers</code>.</p>
+  <p class="ir-cap">${capText}</p>
 </div><div class="ir-pop" hidden></div>`;
       const $ = s => el.querySelector(s);
-      $(".ir-mini").addEventListener("click", () => { const p = document.querySelector(".ints-pipeline"); if (p) p.scrollIntoView({ behavior: "smooth", block: "center" }); });
+      const miniBtn = $(".ir-mini");
+      if (miniBtn) miniBtn.addEventListener("click", () => { const p = document.querySelector(".ints-pipeline"); if (p) p.scrollIntoView({ behavior: "smooth", block: "center" }); });
       this.pop = $(".ir-pop");
       this.touchInfo = $(".ir-touch-info");
       this.hiKey = null;
@@ -221,7 +233,8 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
         this.li = +b.dataset.li;
         this.updateState(true);
       }));
-      $(".ir-lam").addEventListener("input", e => {
+      const lamEl = $(".ir-lam");
+      if (lamEl) lamEl.addEventListener("input", e => {
         this.autoDone = true;
         this.stop(true);
         this.clearTouchInfo();
@@ -267,7 +280,8 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
       if (!box || !box.clientWidth) return;
       const P = buildTrie(this.T), savedLi = this.li;
       let maxLi = savedLi, maxCnt = -1;
-      for (let i = 0; i < this.pair.lambdas.length; i++) {
+      const nLam = this.noInterp ? 1 : this.pair.lambdas.length;
+      for (let i = 0; i < nLam; i++) {
         this.li = i;
         const c = P.nodes.filter(n => n.depth >= 2 && this.visible(n) && this.state(n).token).length;
         if (c > maxCnt) { maxCnt = c; maxLi = i; }
@@ -358,9 +372,9 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
     updateState(animateDiff = false) {
       const $ = s => this.el.querySelector(s), last = this.pair.lambdas.length - 1, g = this.pair.glob[this.li];
       const lam = $(".ir-lam");
-      lam.value = String(this.li); lam.style.setProperty("--p", (100 * this.li / last) + "%");
+      if (lam) { lam.value = String(this.li); lam.style.setProperty("--p", (100 * this.li / last) + "%"); }
       this.el.querySelectorAll(".ir-end").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.li === this.li)));
-      $(".ir-stat").innerHTML = `full vocabulary: <b>${num(g.size)}</b> tokens`;
+      $(".ir-head-r .ir-stat").innerHTML = `full vocabulary: <b>${num(g.size)}</b> tokens`;
 
       const P = buildTrie(this.T);
       const shown = [];
@@ -654,34 +668,41 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
   class UcgWidget {
     constructor(el, { index, pair }) {
       this.el = el; this.index = index; this.pair = pair;
+      this.noInterp = el.dataset.noInterp === "1";
+      this.noRefs = el.dataset.noRefs === "1";
       this.T = pair.texts[0]; this.raw = hexBytes(this.T.raw);
       this.li = 0; this.hover = null;
       const last = pair.lambdas.length - 1;
       const aLbl = index.tokenizers[pair.a].label, bLbl = index.tokenizers[pair.b].label;
+      const apiText = this.noInterp
+        ? `tokens = G_θ(${esc(JSON.stringify(this.T.text))}, vocab)`
+        : `tokens = G_θ(${esc(JSON.stringify(this.T.text))}, vocab, e)`;
+      const apiHtml = this.noRefs ? "" : `<span class="ir-api">${apiText}</span>`;
+      const miniHtml = this.noRefs ? "" : miniMapHtml("tok");
       el.innerHTML = `<div class="ir-card">
   <div class="ir-head">
-    <div class="ir-title"><span class="ir-dot-hd"></span><b><i>G</i><sub>θ</sub> Uni-context-gram</b><span class="ir-api">tokens = G_θ(${esc(JSON.stringify(this.T.text))}, vocab, e)</span></div>
-    <div class="ir-head-r"><span class="ir-stat"></span>${miniMapHtml("tok")}</div>
+    <div class="ir-title"><span class="ir-dot-hd"></span><b><i>G</i><sub>θ</sub> Uni-context-gram</b>${apiHtml}</div>
+    <div class="ir-head-r"><span class="ir-stat"></span>${miniHtml}</div>
   </div>
-  <div class="ir-bar">
-    ${sliderHtml(aLbl, bLbl, last)}
-  </div>
+  ${this.noInterp ? "" : `<div class="ir-bar">${sliderHtml(aLbl, bLbl, last)}</div>`}
   <div class="ir-surface"><svg></svg></div>
   <div class="ir-score"></div>
   <div class="ir-out-row">
     <div class="ir-out-main"><span class="ir-out-lbl">Output:</span><span class="ir-toks ir-chosen"></span></div>
     <div class="ir-refs"></div>
   </div>
-  <p class="ir-cap">Multi-byte vocabulary tokens occurring in the text (1-byte fallbacks omitted for clarity). The <span style="color:var(--orange)">highlighted path</span> maximizes the sum of token scores. Hover any arc to inspect its base and <span style="color:var(--violet)">preceding-context</span> score.</p>
+  <p class="ir-cap">Multi-byte vocabulary tokens in the text (single-byte fallbacks omitted). The <span style="color:var(--orange)">highlighted path</span> maximises the sum of token scores. Hover any arc to inspect its base and <span style="color:var(--violet)">preceding-context</span> score.</p>
 </div>`;
       const $ = s => el.querySelector(s);
-      $(".ir-mini").addEventListener("click", () => { const p = document.querySelector(".ints-pipeline"); if (p) p.scrollIntoView({ behavior: "smooth", block: "center" }); });
+      const miniBtn = $(".ir-mini");
+      if (miniBtn) miniBtn.addEventListener("click", () => { const p = document.querySelector(".ints-pipeline"); if (p) p.scrollIntoView({ behavior: "smooth", block: "center" }); });
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
       this.introDone = reduced || !("IntersectionObserver" in window);
       this.introPlaying = false;
       this.lastW = 0;
       el.querySelectorAll(".ir-end").forEach(b => b.addEventListener("click", () => { this.finishIntro(); this.li = +b.dataset.li; this.hover = null; this.draw(); }));
-      $(".ir-lam").addEventListener("input", e => { this.finishIntro(); this.li = +e.target.value; this.hover = null; this.draw(); });
+      const lamEl = $(".ir-lam");
+      if (lamEl) lamEl.addEventListener("input", e => { this.finishIntro(); this.li = +e.target.value; this.hover = null; this.draw(); });
       new ResizeObserver(() => {
         const w = el.clientWidth;
         if (!w || w === this.lastW) return;
@@ -773,9 +794,9 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
       const $ = s => this.el.querySelector(s), last = this.pair.lambdas.length - 1;
       const path = this.T.int[this.li], on = new Set(path.map(q => q[0] + ":" + q[1]));
       const lam = $(".ir-lam");
-      lam.value = String(this.li); lam.style.setProperty("--p", (100 * this.li / last) + "%");
+      if (lam) { lam.value = String(this.li); lam.style.setProperty("--p", (100 * this.li / last) + "%"); }
       this.el.querySelectorAll(".ir-end").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.li === this.li)));
-      $(".ir-stat").innerHTML = `<b>${path.length}</b> token${path.length === 1 ? "" : "s"}`;
+      $(".ir-head-r .ir-stat").innerHTML = `<b>${path.length}</b> token${path.length === 1 ? "" : "s"}`;
 
       const allArcs = this.arcs();
       const shown = allArcs.filter(a => (a.k - a.j) > 1 || on.has(a.j + ":" + a.k));
@@ -831,7 +852,8 @@ html[data-theme=dark] .ints-bfs,html[data-theme=dark] .ints-ucg{${DARK}}
       const chips = (segs, cls) => segs.map((q, i) => `<span class="ir-tok ${cls}${i % 2}" data-span="${q[0]}:${q[1]}">${visHtml(show(this.raw.subarray(q[0], q[1])))}</span>`).join("");
       $(".ir-chosen").innerHTML = chips(path, "o");
       const Toks = this.index.tokenizers;
-      $(".ir-refs").innerHTML = [this.pair.a, this.pair.b].map(r => `<span>${esc(Toks[r].label)}: <span class="ir-toks">${chips(this.T.reference[r], "r")}</span></span>`).join("");
+      const refIds = this.noInterp ? [this.pair.a] : [this.pair.a, this.pair.b];
+      $(".ir-refs").innerHTML = refIds.map(r => `<span>${esc(Toks[r].label)}: <span class="ir-toks">${chips(this.T.reference[r], "r")}</span></span>`).join("");
 
       this.paintHi();
       this.drawScore();

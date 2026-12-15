@@ -63,15 +63,14 @@ html[data-theme=dark] .ints-space{${DARK}}
   class Widget {
     constructor(el, d) {
       const T = d.tokenizers;
-      Object.assign(this, { el, d, by: "algo", q: "", pin: Math.max(0, T.findIndex(t => t.label === "Llama 3")), hov: -1 });
+      const noRefs = el.dataset.noRefs === "1";
+      const noInterp = el.dataset.noInterp === "1" || noRefs;
+      Object.assign(this, { el, d, noRefs, noInterp, by: "algo", q: "", pin: Math.max(0, T.findIndex(t => t.label === "Llama 3")), hov: -1 });
       const lo = [0, 1].map(a => Math.min(...T.map(t => t.xy[a]))), hi = [0, 1].map(a => Math.max(...T.map(t => t.xy[a])));
       const s = Math.min((W - 2 * PAD - 44) / (hi[0] - lo[0]), (H - 2 * PAD) / (hi[1] - lo[1]));
       const ox = (W - 36 - s * (hi[0] - lo[0])) / 2, oy = (H - s * (hi[1] - lo[1])) / 2;
       this.pts = T.map(t => [ox + (t.xy[0] - lo[0]) * s, H - oy - (t.xy[1] - lo[1]) * s]);
-      el.innerHTML = `<div class="is-box">
-<div class="is-head">
-  <div class="is-title"><span class="is-dot-hd"></span><b>tokenizer embedding space</b><span class="api is-api"></span></div>
-  <button type="button" class="is-mini" title="Position in the INT LLM pipeline — click to view overview" aria-label="Jump to pipeline overview">
+      const miniHtml = noRefs ? "" : `<button type="button" class="is-mini" title="Position in the INT LLM pipeline — click to view overview" aria-label="Jump to pipeline overview">
     <svg viewBox="0 0 132 38" aria-hidden="true">
       <rect x="1.5" y="1" width="63.5" height="31.5" rx="3" fill="none" stroke="var(--rule)" stroke-width="0.9"/>
       <rect x="67" y="1" width="42" height="31.5" rx="3" fill="none" stroke="var(--rule)" stroke-width="0.9"/>
@@ -84,7 +83,14 @@ html[data-theme=dark] .ints-space{${DARK}}
       <rect x="90" y="19" width="17" height="11" rx="2" fill="var(--bg)" stroke="var(--faint)" stroke-width="0.9"/>
       <rect x="112" y="19" width="17" height="11" rx="2" fill="var(--bg)" stroke="var(--faint)" stroke-width="0.9"/>
     </svg>
-  </button>
+  </button>`;
+      const capHtml = noInterp
+        ? `2D PCA of the ${fmt(T.length)} reference embeddings <i>e</i>. Hover any point to inspect; click to pin.`
+        : `2D PCA of the ${fmt(T.length)} reference embeddings <i>e</i>. The dashed line marks the GPT-2 ↔ XLM-R path explored next. Hover any point to inspect; click to pin.`;
+      el.innerHTML = `<div class="is-box">
+<div class="is-head">
+  <div class="is-title"><span class="is-dot-hd"></span><b>tokenizer embedding space</b>${noRefs ? "" : '<span class="api is-api"></span>'}</div>
+  ${miniHtml}
 </div>
 <div class="is-main">
   <div class="is-plot"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of ${T.length} tokenizers"><g class="is-dots"></g><g class="is-hl"></g><g class="is-lab"></g></svg></div>
@@ -95,18 +101,19 @@ html[data-theme=dark] .ints-space{${DARK}}
     </div>
     <div class="is-leg"></div>
     <div class="is-read" aria-live="polite"></div>
-    <p class="is-cap">2D PCA of the ${fmt(T.length)} reference embeddings <i>e</i>. The dashed line marks the GPT-2 ↔ XLM-R path explored next. Hover any point to inspect; click to pin.</p>
+    <p class="is-cap">${capHtml}</p>
   </div>
 </div></div>`;
       const $ = q => el.querySelector(q);
-      $(".is-mini").addEventListener("click", () => { const p = document.querySelector(".ints-pipeline"); if (p) p.scrollIntoView({ behavior: "smooth", block: "center" }); });
+      const miniBtn = $(".is-mini");
+      if (miniBtn) miniBtn.addEventListener("click", () => { const p = document.querySelector(".ints-pipeline"); if (p) p.scrollIntoView({ behavior: "smooth", block: "center" }); });
       this.dots = $(".is-dots");
       const iGpt2 = T.findIndex(t => t.label === "GPT-2"), iXlmr = T.findIndex(t => t.label === "XLM-R");
-      const bridge = iGpt2 >= 0 && iXlmr >= 0
+      const bridge = (!noInterp && iGpt2 >= 0 && iXlmr >= 0)
         ? `<line class="is-bridge" x1="${this.pts[iGpt2][0].toFixed(1)}" y1="${this.pts[iGpt2][1].toFixed(1)}" x2="${this.pts[iXlmr][0].toFixed(1)}" y2="${this.pts[iXlmr][1].toFixed(1)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3" opacity=".45"/>`
         : "";
       this.dots.innerHTML = T.map((t, i) => `<circle cx="${this.pts[i][0].toFixed(1)}" cy="${this.pts[i][1].toFixed(1)}" r="3.4"/>`).join("") + bridge;
-      this.bridgeLen = (iGpt2 >= 0 && iXlmr >= 0)
+      this.bridgeLen = (!noInterp && iGpt2 >= 0 && iXlmr >= 0)
         ? Math.hypot(this.pts[iXlmr][0] - this.pts[iGpt2][0], this.pts[iXlmr][1] - this.pts[iGpt2][1])
         : 0;
       $(".is-lab").innerHTML = this.labels();
@@ -232,7 +239,8 @@ html[data-theme=dark] .ints-space{${DARK}}
       const i = this.hov >= 0 ? this.hov : this.pin, t = this.d.tokenizers[i], ring = (j, w) => `<circle cx="${this.pts[j][0]}" cy="${this.pts[j][1]}" r="7.5" style="fill:none;stroke:var(--ink);stroke-width:${w}"/>`;
       this.el.querySelector(".is-hl").innerHTML = this.rings + ring(this.pin, 2.2) + (this.hov >= 0 && this.hov !== this.pin ? ring(this.hov, 1.4) : "");
       const shortName = t.label || t.name.split("/").pop();
-      this.el.querySelector(".is-api").textContent = `e = embedding[${JSON.stringify(shortName)}]`;
+      const apiEl = this.el.querySelector(".is-api");
+      if (apiEl) apiEl.textContent = `e = embedding[${JSON.stringify(shortName)}]`;
       this.el.querySelector(".is-read").innerHTML = `<div><div class="name">${esc(t.label ? `${t.label}` : t.name)}</div>`
         + (t.label ? `<div class="meta">${esc(t.name)}</div>` : "")
         + `<div class="meta">${t.algo} · ${fmt(t.size)} tokens</div></div>`

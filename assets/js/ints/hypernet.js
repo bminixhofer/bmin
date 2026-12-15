@@ -124,10 +124,8 @@ html[data-theme=dark] .ints-hypernet{${DARK}}
       this.el = el;
       this.idx = 0;
       this.swapTimer = 0;
-      el.innerHTML = `<div class="ih-box">
-<div class="ih-head">
-  <div class="ih-title"><span class="ih-dot-hd"></span><b><i>f</i><sub>φ</sub> embedding prediction hypernetwork</b><span class="ih-api">emb = f_φ(vocab, e)</span></div>
-  <button type="button" class="ih-mini" title="Position in the INT LLM pipeline — click to view overview" aria-label="Jump to pipeline overview">
+      const noRefs = el.dataset.noRefs === "1";
+      const miniHtml = noRefs ? "" : `<button type="button" class="ih-mini" title="Position in the INT LLM pipeline — click to view overview" aria-label="Jump to pipeline overview">
     <svg viewBox="0 0 132 38" aria-hidden="true">
       <rect x="1.5" y="1" width="63.5" height="31.5" rx="3" fill="none" stroke="var(--rule)" stroke-width="0.9"/>
       <rect x="67" y="1" width="42" height="31.5" rx="3" fill="none" stroke="var(--rule)" stroke-width="0.9"/>
@@ -140,7 +138,11 @@ html[data-theme=dark] .ints-hypernet{${DARK}}
       <rect x="90" y="19" width="17" height="11" rx="2" fill="var(--bg)" stroke="var(--faint)" stroke-width="0.9"/>
       <rect x="112" y="19" width="17" height="11" rx="2" fill="var(--bg)" stroke="var(--faint)" stroke-width="0.9"/>
     </svg>
-  </button>
+  </button>`;
+      el.innerHTML = `<div class="ih-box">
+<div class="ih-head">
+  <div class="ih-title"><span class="ih-dot-hd"></span><b><i>f</i><sub>φ</sub> embedding prediction hypernetwork</b>${noRefs ? "" : '<span class="ih-api">emb = f_φ(vocab, e)</span>'}</div>
+  ${miniHtml}
 </div>
 <div class="ih-bar">
   <span class="ih-bar-lbl">Try a token:</span>
@@ -160,11 +162,12 @@ html[data-theme=dark] .ints-hypernet{${DARK}}
     <div class="ih-ephn-status"></div>
   </div>
 </div>
-<p class="ih-cap">A fixed embedding table maps token IDs to rows, so newly invented tokens have no entry—even though their original subword pieces are right there in the table. An EPHN replaces lookup with a learned function from those pieces to an embedding vector, then runs once after training to materialise a standard table with zero inference overhead.</p>
+<p class="ih-cap">A fixed embedding table maps token IDs to rows, so tokens outside the original vocabulary have no entry, even when their pieces are in the table. An EPHN predicts an embedding from those original pieces instead, and runs once after training to materialise a standard table.</p>
 </div>`;
 
       const $ = s => el.querySelector(s);
-      $(".ih-mini").addEventListener("click", () => {
+      const miniBtn = $(".ih-mini");
+      if (miniBtn) miniBtn.addEventListener("click", () => {
         const p = document.querySelector(".ints-pipeline");
         if (p) p.scrollIntoView({ behavior: "smooth", block: "center" });
       });
@@ -246,10 +249,10 @@ html[data-theme=dark] .ints-hypernet{${DARK}}
       const st = this.el.querySelector(".ih-std-status");
       if (ex.inOrig) {
         st.className = "ih-std-status ih-status ok";
-        st.textContent = `✓ Found in table (id ${ex.id}) — direct row lookup.`;
+        st.textContent = `✓ In table (id ${ex.id}): direct row lookup.`;
       } else {
         st.className = "ih-std-status ih-status miss";
-        st.textContent = `✗ "${tokStr}" is not in the frozen table — only its pieces are.`;
+        st.textContent = `✗ "${tokStr}" is not in the table; only its pieces are.`;
       }
     }
 
@@ -301,8 +304,8 @@ html[data-theme=dark] .ints-hypernet{${DARK}}
       const st = this.el.querySelector(".ih-ephn-status");
       st.className = "ih-ephn-status ih-status pu";
       st.innerHTML = ex.inOrig
-        ? `<b>✓ Anchored on original row:</b> starts identical to the base model (correction = 0 at step 0).`
-        : `<b>✓ Predicts on the fly:</b> combines ${pcs.length} original piece embeddings → vector.`;
+        ? `✓ Starts from the original row (zero correction at step 0).`
+        : `✓ Predicts a vector from ${pcs.length} original piece embeddings.`;
     }
   }
 
