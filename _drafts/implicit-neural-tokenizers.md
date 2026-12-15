@@ -18,7 +18,6 @@ toc:
       - name: Putting It All Together
   - name: Results
     subsections:
-      - name: Task Specialization
       - name: Subsuming Tokenizer Transfer
   - name: Conclusion
 
@@ -128,8 +127,6 @@ Below is the complete INT LLM pipeline alongside its training loop. Toggle betwe
 <div class="ints-pipeline l-page" data-link-space="#the-tokenizer-space" data-link-vocab="#vocabulary" data-link-tok="#tokenization-function" data-link-emb="#embedding-prediction-hypernetwork" data-link-rl="#how-could-we-train-a-subword-tokenizer-end-to-end"></div>
 
 # Results
-
-## Task Specialization
 
 For pretraining, the LLM's original subword tokenizer is probably already not a bad choice, since this is what it is primarily designed for.<d-footnote>At least as far as static subword tokenizers go, which INTs also are. Dynamic tokenization, as in Latent Tokenization Language Models (discussed below), may still have headroom.</d-footnote> Making the tokenizer trainable is therefore most immediately useful when adapting a pretrained LLM to a specific use case. This is the setting we experiment in first: we let the tokenizer of Llama-3.2-1B and Qwen3-1.7B adapt together with the LLM on four tasks where we expect tokenization to make a difference:
 
