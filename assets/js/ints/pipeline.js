@@ -185,7 +185,7 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
       + [0, 1, 2, 3].map(k => rect(26, 35 + k * 15, 128, 10, 4, "fill:var(--bg);stroke:var(--blue);stroke-width:1.5")).join("")
       + arrow([[90, 117], [90, 96]], "--arrow") + chips(16, 138, "--grey"),
     inp: () => panel("inp", "--greyink", "var(--bg)") + text("input bytes", CW / 2, 28, "text-anchor:middle", "h") + bytes(14, 62, 16.9, 7.8, 11, "--greyink"),
-    out: () => panel("out", "--greyink", "var(--bg)") + text("output tokens", CW / 2, 26, "text-anchor:middle", "h")
+    out: () => panel("out", "--greyink", "var(--bg)") + text("output bytes", CW / 2, 26, "text-anchor:middle", "h")
       + [["_is", 1], ["_has", .45], [".", .15]].map(([s, v], k) => text(s, 18, 54 + k * 23, "", "m") + rect(70, 41 + k * 23, 92 * v, 14, 2, "fill:var(--greyink)")).join("")
       + text("generated one token at a time", CW / 2, 127, "font-size:11px;font-style:italic;fill:var(--muted);text-anchor:middle"),
   };
@@ -232,7 +232,7 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
       Object.assign(this, { el, sketch: sketchMode, noCode, mode: el.dataset.mode === "fixed" ? 0 : 1, t: 0, raf: 0, last: 0, hi: null, mobile: false, pinned: null });
       this.t = this.mode ? T : 0;
       this.links = {
-        space: el.dataset.linkSpace || "#the-tokenizer-space",
+        space: el.dataset.linkSpace || "#the-tokenizer-embedding-space",
         vocab: el.dataset.linkVocab || "#representing-a-tokenizer",
         tok: el.dataset.linkTok || "#representing-a-tokenizer",
         emb: el.dataset.linkEmb || "#embedding-prediction-hypernetwork",
@@ -580,7 +580,7 @@ ${text("reward from the LLM, via RL", this.sketch ? (309 + xo) / 2 : (COL(1) + x
   }
 
   // Compact 1-row intro diagram for v2 (`data-sketch="1"`):
-  // input bytes -> [ Subword Tokenizer (fixed -> RL?) ] -> [ Embedding Table ] -> [ Transformer ] -> output tokens
+  // input bytes -> [ Subword Tokenizer (fixed -> RL?) ] -> [ Embedding Table ] -> [ Transformer ] -> output bytes
   class SketchWidget {
     constructor(el) {
       Object.assign(this, { el, mode: 0, t: 0, raf: 0, last: 0, hi: null, mobile: false, pinned: null, userInteracted: false, autoTimer: 0 });
@@ -672,9 +672,9 @@ ${text("reward from the LLM, via RL", this.sketch ? (309 + xo) / 2 : (COL(1) + x
         + arrow([[80, 118], [80, 100]], "--arrow")
         + chips(21, 137, "--grey");
       const inpBody = text("input bytes", 84, 28, "text-anchor:middle", "h") + bytes(13, 62, 15.8, 7.2, 10.5, "--greyink");
-      const outBody = text("output tokens", 80, 26, "text-anchor:middle", "h")
+      const outBody = text("output bytes", 80, 26, "text-anchor:middle", "h")
         + [["_is", 1], ["_has", .45], [".", .15]].map(([s, v], k) => text(s, 14, 54 + k * 23, "font-size:14px", "m") + rect(64, 41 + k * 23, 82 * v, 14, 2, "fill:var(--greyink)")).join("")
-        + text("one token at a time", 80, 123, "font-size:11px;font-style:italic;fill:var(--muted);text-anchor:middle");
+        + text("generated one token at a time", 80, 123, "font-size:10px;font-style:italic;fill:var(--muted);text-anchor:middle");
 
       const xe = 486 + 80, xt = 672 + 80, xo = 864 + 80;
       this.rwPath = [[xo, 206], [xo, 276], [334, 276], [334, 250]];
