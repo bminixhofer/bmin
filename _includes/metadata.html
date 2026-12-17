@@ -47,7 +47,7 @@
 <meta property="og:title"
     content="{%- if page.title -%}{{ title }} | {{ page.title }}{%- else -%}{{ title }}{%- endif -%}" />
 <meta property="og:url"
-    content="{{ page.url | prepend: site.baseurl | prepend: site.url | remove_first: 'index.html' }}" />
+    content="{{ page.url | absolute_url | remove_first: 'index.html' }}" />
 <meta property="og:description"
     content="{%- if page.description -%}{{ page.description }}{%- else -%}{{ site.description }}{%- endif -%}" />
 {% if page.og_image or site.og_image -%}
@@ -57,7 +57,7 @@
 <meta property="og:locale" content="{{ site.lang }}" />
 
 <!-- Twitter card -->
-<meta name="twitter:card" content="summary" />
+<meta name="twitter:card" content="{% if page.og_image or site.og_image %}summary_large_image{% else %}summary{% endif %}" />
 <meta name="twitter:title" content="{%- if page.title -%}{{ page.title }}{%- else -%}{{ title }}{%- endif -%}" />
 <meta name="twitter:description"
     content="{%- if page.description -%}{{ page.description }}{%- else -%}{{ site.description }}{%- endif -%}" />

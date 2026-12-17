@@ -5,7 +5,8 @@ permalink: /ints/
 description: Neural Surrogates for Subword Tokenizers
 giscus_comments: false
 date: 2026-12-17
-image: /assets/img/ints_og.png
+image: ""
+og_image: https://bmin.ai/assets/img/ints_og.png
 
 toc:
   - name: How Could We Train a Subword Tokenizer End-to-End?
