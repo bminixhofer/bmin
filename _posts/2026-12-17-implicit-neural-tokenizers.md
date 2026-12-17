@@ -1,6 +1,7 @@
 ---
 layout: distill
 title: Implicit Neural Tokenizers
+permalink: /ints/
 description: Neural Surrogates for Subword Tokenizers
 giscus_comments: false
 date: 2026-12-17
