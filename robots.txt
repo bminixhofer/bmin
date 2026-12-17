@@ -1,4 +1,4 @@
 User-agent: *
-Disallow: /ints/
+Disallow:
 
 Sitemap: https://bmin.ai//sitemap.xml

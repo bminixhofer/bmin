@@ -92,6 +92,10 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
     vocab1: "The vocabulary at e, found by breadth-first search over bytes.",
     tok1: "Splits the bytes into tokens of that vocabulary, conditioned on e.",
     emb1: "The vocabulary changes with e, so a hypernetwork predicts each token's embedding.",
+    space1s: "What replaces the fixed tokenizer choice so RL can search over tokenizers?",
+    vocab1s: "How can a neural module produce a discrete vocabulary?",
+    tok1s: "How can a neural module split bytes into tokens of that vocabulary?",
+    emb1s: "How does the LLM embed tokens when the vocabulary changes every step?",
     tf: "The LLM (unchanged; reads ordinary subword tokens).",
   };
   const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = v => { v = cl(v); return v * v * (3 - 2 * v); };
@@ -159,16 +163,34 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
           + arrow([[70, y - 4], [94, y - 4]], "--arrow") + v.map((q, c) => rect(102 + c * 18, y - 13, 15, 18, 2, cell(q))).join("");
       }).join(""),
   };
+  const sketchOverlay = (k, stroke) => {
+    const [, , w, h] = B[k];
+    const cy = k === "space" || k === "vocab" ? h * 0.58 + 18 : h * 0.56 + 18;
+    return text("?", w / 2, cy, `font-size:66px;font-weight:800;text-anchor:middle;fill:var(${stroke});paint-order:stroke;stroke:var(--bg);stroke-width:10px;stroke-linejoin:round;filter:drop-shadow(0 2px 6px rgba(0,0,0,.16))`);
+  };
+  const SKETCH_STYLE = {
+    space: ["--green", "--greenfill"],
+    vocab: ["--teal", "--tealfill"],
+    tok: ["--orange", "--orangefill"],
+    emb: ["--purple", "--purplefill"],
+  };
+  const sketch = {
+    space: () => sketchOverlay("space", "--green"),
+    vocab: () => sketchOverlay("vocab", "--teal"),
+    tok: () => sketchOverlay("tok", "--orange"),
+    emb: () => sketchOverlay("emb", "--purple"),
+  };
   const other = {
     tf: () => panel("tf", "--blue", mix("--bg", "--bluefill", .9)) + head("Transformer")
       + [0, 1, 2, 3].map(k => rect(26, 35 + k * 15, 128, 10, 4, "fill:var(--bg);stroke:var(--blue);stroke-width:1.5")).join("")
       + arrow([[90, 117], [90, 96]], "--arrow") + chips(16, 138, "--grey"),
     inp: () => panel("inp", "--greyink", "var(--bg)") + text("input bytes", CW / 2, 28, "text-anchor:middle", "h") + bytes(14, 62, 16.9, 7.8, 11, "--greyink"),
-    out: () => panel("out", "--greyink", "var(--bg)") + text("output tokens", CW / 2, 26, "text-anchor:middle", "h")
+    out: () => panel("out", "--greyink", "var(--bg)") + text("output bytes", CW / 2, 26, "text-anchor:middle", "h")
       + [["_is", 1], ["_has", .45], [".", .15]].map(([s, v], k) => text(s, 18, 54 + k * 23, "", "m") + rect(70, 41 + k * 23, 92 * v, 14, 2, "fill:var(--greyink)")).join("")
       + text("generated one token at a time", CW / 2, 127, "font-size:11px;font-style:italic;fill:var(--muted);text-anchor:middle"),
   };
   const RW = [[COL(5) + CW / 2, 350], [COL(5) + CW / 2, 428], [COL(1) - 10, 428], [COL(1) - 10, 138], [COL(0) + CW + 1, 138]];
+  const RW_SKETCH = [[COL(5) + CW / 2, 350], [COL(5) + CW / 2, 428], [309, 428], [309, 406]];
   const isTouchDevice = () => matchMedia("(hover: none), (pointer: coarse)").matches;
 
   function buildIntCode(L) {
@@ -205,26 +227,29 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
 
   class Widget {
     constructor(el) {
-      Object.assign(this, { el, mode: el.dataset.mode === "fixed" ? 0 : 1, t: 0, raf: 0, last: 0, hi: null, mobile: false, pinned: null });
+      const sketchMode = el.dataset.sketch === "1";
+      const noCode = el.dataset.noCode === "1" || sketchMode;
+      Object.assign(this, { el, sketch: sketchMode, noCode, mode: el.dataset.mode === "fixed" ? 0 : 1, t: 0, raf: 0, last: 0, hi: null, mobile: false, pinned: null });
       this.t = this.mode ? T : 0;
       this.links = {
-        space: el.dataset.linkSpace || "#the-tokenizer-space",
+        space: el.dataset.linkSpace || "#the-tokenizer-embedding-space",
         vocab: el.dataset.linkVocab || "#representing-a-tokenizer",
         tok: el.dataset.linkTok || "#representing-a-tokenizer",
         emb: el.dataset.linkEmb || "#embedding-prediction-hypernetwork",
         rl: el.dataset.linkRl || "#how-does-end-to-end-training-work",
       };
+      const mode1Label = this.sketch ? "Hypothetical end-to-end trainable LLM" : "INT LLM";
       el.innerHTML = `
 <div class="ip-top">
   <div class="ip-top-left">
-    <div class="ip-seg" role="group" aria-label="Model"><button data-m="0">Subword LLM</button><button data-m="1">INT LLM</button></div>
+    <div class="ip-seg" role="group" aria-label="Model"><button data-m="0">Subword LLM</button><button data-m="1">${mode1Label}</button></div>
     <span class="ip-sub"></span>
   </div>
   <span class="ip-hint"></span>
 </div>
 <div class="ip-wrap"><div class="ip-scroll"></div><div class="ip-fade"></div><div class="ip-scroll-hint">swipe diagram →</div></div>
 <div class="ip-inspect" hidden></div>
-<div class="ip-code-card"><pre class="ip-code"><code></code></pre></div>
+${this.noCode ? "" : '<div class="ip-code-card"><pre class="ip-code"><code></code></pre></div>'}
 <div class="ip-tip" hidden></div>`;
 
       const $ = s => el.querySelector(s);
@@ -244,12 +269,20 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
       this.checkScroll = checkScroll;
       sc.addEventListener("scroll", checkScroll, { passive: true });
 
+      const hintText = touch => {
+        if (this.noCode) {
+          return touch
+            ? "Tap a box to inspect"
+            : "Hover a box to inspect · click to jump to its section";
+        }
+        return touch
+          ? "Tap a part to highlight & inspect"
+          : "Hover diagram or code to link parts · click to jump to section";
+      };
       const syncLayout = () => {
         const mob = el.clientWidth > 0 && el.clientWidth < 680;
         const touch = isTouchDevice() || mob;
-        $(".ip-hint").textContent = touch
-          ? "Tap a part to highlight & inspect"
-          : "Hover diagram or code to link parts · click to jump to section";
+        $(".ip-hint").textContent = hintText(touch);
         if (mob !== this.mobile) {
           this.mobile = mob;
           el.classList.toggle("is-mobile", mob);
@@ -263,9 +296,7 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
 
       this.mobile = el.clientWidth > 0 && el.clientWidth < 680;
       el.classList.toggle("is-mobile", this.mobile);
-      $(".ip-hint").textContent = (isTouchDevice() || this.mobile)
-        ? "Tap a part to highlight & inspect"
-        : "Hover diagram or code to link parts · click to jump to section";
+      $(".ip-hint").textContent = hintText(isTouchDevice() || this.mobile);
       this.buildDiagram();
       this.syncCodeHeight();
 
@@ -275,12 +306,23 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
       this.autoTimer = 0;
       if (targetMode === 1 && !reduced && "IntersectionObserver" in window) {
         this.set({ mode: 0, instant: true });
+        const delay = this.sketch ? 850 : 350;
+        const thresh = this.sketch ? 0.5 : 0.28;
         const io = new IntersectionObserver(entries => {
-          if (!entries.some(e => e.isIntersecting)) return;
-          io.disconnect();
-          if (this.userInteracted) return;
-          this.autoTimer = setTimeout(() => { if (!this.userInteracted) this.set({ mode: 1 }); }, 350);
-        }, { threshold: 0.28 });
+          const visible = entries.some(e => e.isIntersecting);
+          if (!visible) {
+            clearTimeout(this.autoTimer);
+            this.autoTimer = 0;
+            return;
+          }
+          if (this.userInteracted || this.autoTimer) return;
+          this.autoTimer = setTimeout(() => {
+            this.autoTimer = 0;
+            if (this.userInteracted) return;
+            io.disconnect();
+            this.set({ mode: 1 });
+          }, delay);
+        }, { threshold: thresh });
         io.observe(el);
       } else {
         this.set({ mode: targetMode, instant: true });
@@ -289,7 +331,9 @@ html[data-theme=dark] .ints-pipeline{${DARK}}
     }
 
     syncCodeHeight() {
+      if (this.noCode) return;
       const codeBox = this.el.querySelector(".ip-code");
+      if (!codeBox) return;
       const prevMode = this.mode;
       codeBox.style.minHeight = "";
       this.mode = 1;
@@ -320,10 +364,10 @@ ${arrow([[COL(0) + CW + 2, 278], [COL(2) - 2, 278]], "--arrow")}
 ${[2, 3, 4].map(k => arrow([[COL(k) + CW + 2, 278], [COL(k + 1) - 2, 278]], "--arrow")).join("")}
 <g class="ip-flow" data-k="tf">${arrow([[xo, 206], [xo, 150], [xt, 150], [xt, 200]], "--blue", 1)}${arrow([[xt, 150], [xe, 150], [xe, 200]], "--blue", 1)}
 ${text("backprop", (xe + xt) / 2, 141, "font-weight:700;fill:var(--bluetext);text-anchor:middle")}</g>
-${KEYS.map(k => g(k, fixed[k](), `class="ip-f ip-panel" data-k="${k}" data-tip="${k}0"`) + g(k, int[k](), `class="ip-i ip-panel" data-k="${k}" data-tip="${k}1"`)).join("")}
+${KEYS.map(k => g(k, fixed[k](), `class="ip-f ip-panel" data-k="${k}" data-tip="${k}${this.sketch ? "1s" : "0"}"`) + g(k, (this.sketch ? sketch[k] : int[k])(), `class="ip-i ip-panel" data-k="${k}" data-tip="${k}${this.sketch ? "1s" : "1"}"`)).join("")}
 ${g("tf", other.tf(), `class="ip-panel" data-k="tf" data-tip="tf"`)}${g("inp", other.inp())}${g("out", other.out())}
-<g class="ip-flow" data-k="space"><polyline class="ip-rw" style="fill:none;stroke:var(--green);stroke-width:2.5;stroke-dasharray:8 6"/><g class="ip-rwh"></g>
-${text("reward from the LLM, via RL", (COL(1) + xo) / 2, 421, "font-weight:700;fill:var(--green);text-anchor:middle", "ip-rwl")}</g>
+<g class="ip-flow" data-k="${this.sketch ? "space vocab tok" : "space"}"><polyline class="ip-rw" style="fill:none;stroke:var(--green);stroke-width:2.5;stroke-dasharray:8 6"/><g class="ip-rwh"></g>
+${text("reward from the LLM, via RL", this.sketch ? (309 + xo) / 2 : (COL(1) + xo) / 2, 421, "font-weight:700;fill:var(--green);text-anchor:middle", "ip-rwl")}</g>
 </svg>`;
 
       el.querySelectorAll("[data-tip]").forEach(p => {
@@ -334,12 +378,13 @@ ${text("reward from the LLM, via RL", (COL(1) + xo) / 2, 421, "font-weight:700;f
         p.addEventListener("pointerdown", e => { downPt = [e.clientX, e.clientY]; downType = e.pointerType || "mouse"; });
         p.addEventListener("click", e => {
           if (downPt && Math.hypot(e.clientX - downPt[0], e.clientY - downPt[1]) > 6) return;
-          const peeking = isFixed && this.mode === 1;
+          const peeking = !this.sketch && isFixed && this.mode === 1;
           const touchLike = downType === "touch" || isTouchDevice() || this.mobile;
+          const tipKey = this.sketch && this.mode === 0 && k !== "tf" ? k + "0" : p.dataset.tip;
           if (touchLike) {
             const key = `${k}:${peeking ? "peek" : "main"}`;
             if (this.pinned === key) { this.clearInspect(); return; }
-            this.showInspect(key, k, TIPS[p.dataset.tip], peeking ? null : link, peeking);
+            this.showInspect(key, k, TIPS[tipKey], peeking ? null : link, peeking);
             return;
           }
           if (peeking) { this.set({ mode: 0 }); return; }
@@ -351,10 +396,11 @@ ${text("reward from the LLM, via RL", (COL(1) + xo) / 2, 421, "font-weight:700;f
         });
         p.addEventListener("pointermove", e => {
           if (e.pointerType === "touch" || isTouchDevice()) return;
-          const peeking = isFixed && this.mode === 1;
+          const peeking = !this.sketch && isFixed && this.mode === 1;
+          const tipKey = this.sketch && this.mode === 0 && k !== "tf" ? k + "0" : p.dataset.tip;
           tip.innerHTML = peeking
-            ? `${TIPS[p.dataset.tip]}<span class="jump">Click to switch to Subword LLM</span>`
-            : TIPS[p.dataset.tip] + (link ? '<span class="jump">Click to jump to section ↓</span>' : "");
+            ? `${TIPS[tipKey]}<span class="jump">Click to switch to Subword LLM</span>`
+            : TIPS[tipKey] + (link ? '<span class="jump">Click to jump to section ↓</span>' : "");
           tip.hidden = false;
           const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
           tip.style.left = Math.max(4, Math.min(x + 14, el.clientWidth - tip.offsetWidth - 4)) + "px";
@@ -400,14 +446,17 @@ ${text("reward from the LLM, via RL", (COL(1) + xo) / 2, 421, "font-weight:700;f
       this.hi = part;
       this.el.classList.toggle("has-hi", !!part);
       this.el.querySelectorAll(".ip-panel,.ip-flow").forEach(p => {
-        p.classList.toggle("is-hi", p.dataset.k === part);
+        const ks = (p.dataset.k || "").split(" ");
+        p.classList.toggle("is-hi", !!part && ks.includes(part));
       });
       this.el.querySelectorAll(".ip-line").forEach(l => l.classList.toggle("is-hi", !!part && l.dataset.part === part));
     }
 
     renderCode() {
+      if (this.noCode) return;
       const lines = this.mode ? buildIntCode(this.links) : buildFixedCode();
       const codeEl = this.el.querySelector(".ip-code code");
+      if (!codeEl) return;
       codeEl.innerHTML = lines.map(l => {
         const cls = ["ip-line", l.part ? "has-k" : ""].filter(Boolean).join(" ");
         const style = l.lc ? ` style="--lc:${l.lc}"` : "";
@@ -449,7 +498,9 @@ ${text("reward from the LLM, via RL", (COL(1) + xo) / 2, 421, "font-weight:700;f
       if (mode === undefined) return;
       this.mode = mode;
       this.el.querySelectorAll(".ip-seg button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.m === mode)));
-      this.el.querySelector(".ip-sub").textContent = mode ? "trainable end-to-end" : "tokenizer fixed, LLM trainable";
+      this.el.querySelector(".ip-sub").textContent = mode
+        ? (this.sketch ? "what needs to change to train with RL?" : "trainable end-to-end")
+        : "tokenizer fixed, LLM trainable";
       this.renderCode();
       if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) {
         this.t = mode ? T : 0;
@@ -470,9 +521,25 @@ ${text("reward from the LLM, via RL", (COL(1) + xo) / 2, 421, "font-weight:700;f
       const t = this.t, $ = s => this.el.querySelector(s);
       KEYS.forEach((k, i) => {
         const out = sm((t - SW[i]) / .45), inn = cl((t - SW[i] - .12) / .55), f = this.f[i], n = this.i[i];
+        const fRect = f.querySelector(".ip-f-rect"), fBody = f.querySelector(".ip-f-body"), fPeek = f.querySelector(".ip-f-peek");
+        if (this.sketch) {
+          const [sc, sf] = SKETCH_STYLE[k];
+          f.setAttribute("transform", "translate(0 0)");
+          f.classList.remove("is-peeking");
+          fBody.style.opacity = (1 - 0.38 * out).toFixed(3);
+          fPeek.style.opacity = "0";
+          fRect.style.fill = out > 0.01 ? mix(k === "emb" ? "--purplefill" : "--bg", sf, k === "emb" ? 0.9 : 0.30 * out) : (k === "emb" ? mix("--bg", "--purplefill", .9) : "var(--bg)");
+          fRect.style.stroke = out > 0.35 ? `var(${sc})` : (k === "emb" ? "var(--purple)" : "var(--grey)");
+          fRect.style.strokeDasharray = out > 0.35 ? "7 5" : "";
+          fRect.style.opacity = "1";
+
+          n.setAttribute("transform", `translate(0 ${(-16 * (1 - backOut(inn))).toFixed(1)})`);
+          n.style.opacity = sm(inn * 3.5);
+          n.style.visibility = inn <= 0 ? "hidden" : "visible";
+          return;
+        }
         f.setAttribute("transform", `translate(0 ${(PEEK * out).toFixed(1)})`);
         f.classList.toggle("is-peeking", out > 0.5);
-        const fRect = f.querySelector(".ip-f-rect"), fBody = f.querySelector(".ip-f-body"), fPeek = f.querySelector(".ip-f-peek");
         fBody.style.opacity = (1 - out).toFixed(3);
         fPeek.style.opacity = sm((out - .35) / .65).toFixed(3);
         fRect.style.fill = out > 0.01 ? mix("--bg", "--card", out) : (k === "emb" ? mix("--bg", "--purplefill", .9) : "var(--bg)");
@@ -490,8 +557,9 @@ ${text("reward from the LLM, via RL", (COL(1) + xo) / 2, 421, "font-weight:700;f
       $(".ip-zr").style.opacity = 1 - neutral; $(".ip-zg").style.opacity = green;
       $(".ip-l0").style.opacity = 1 - neutral; $(".ip-l1").style.opacity = green;
       $(".ip-st0").style.opacity = 1 - green; $(".ip-st1").style.opacity = green;
-      $(".ip-e").setAttribute("transform", `translate(${(16 * mv).toFixed(1)} ${(-8 * mv).toFixed(1)})`);
-      const pts = partial(RW, rl);
+      const ipE = $(".ip-e");
+      if (ipE) ipE.setAttribute("transform", `translate(${(16 * mv).toFixed(1)} ${(-8 * mv).toFixed(1)})`);
+      const pts = partial(this.sketch ? RW_SKETCH : RW, rl);
       $(".ip-rw").setAttribute("points", rl > 0 ? pts.join(" ") : "");
       const [a, b] = pts.slice(-2);
       $(".ip-rwh").innerHTML = rl > 0 ? head3(b[0], b[1], Math.atan2(b[1] - a[1], b[0] - a[0]), "--green") : "";
@@ -511,9 +579,240 @@ ${text("reward from the LLM, via RL", (COL(1) + xo) / 2, 421, "font-weight:700;f
     return pts;
   }
 
+  // Compact 1-row intro diagram for v2 (`data-sketch="1"`):
+  // input bytes -> [ Subword Tokenizer (fixed -> RL?) ] -> [ Embedding Table ] -> [ Transformer ] -> output bytes
+  class SketchWidget {
+    constructor(el) {
+      Object.assign(this, { el, mode: 0, t: 0, raf: 0, last: 0, hi: null, mobile: false, pinned: null, userInteracted: false, autoTimer: 0 });
+      this.links = {
+        tok: el.dataset.linkTok || "#representing-a-tokenizer",
+        emb: el.dataset.linkEmb || "#embedding-prediction-hypernetwork",
+        rl: el.dataset.linkRl || "#how-could-we-train-a-subword-tokenizer-end-to-end",
+      };
+      el.innerHTML = `
+<div class="ip-top">
+  <div class="ip-top-left">
+    <div class="ip-seg" role="group" aria-label="Model"><button data-m="0">Subword LLM</button><button data-m="1">Trainable Tokenizer?</button></div>
+    <span class="ip-sub"></span>
+  </div>
+  <span class="ip-hint"></span>
+</div>
+<div class="ip-wrap"><div class="ip-scroll"></div><div class="ip-fade"></div><div class="ip-scroll-hint">swipe diagram →</div></div>
+<div class="ip-inspect" hidden></div>
+<div class="ip-tip" hidden></div>`;
+
+      const $ = s => el.querySelector(s);
+      el.querySelectorAll(".ip-seg button").forEach(b => b.addEventListener("click", () => {
+        this.userInteracted = true; clearTimeout(this.autoTimer); this.autoTimer = 0;
+        this.clearInspect();
+        this.set({ mode: +b.dataset.m });
+      }));
+      document.addEventListener("pointerdown", e => {
+        if (this.pinned && !el.contains(e.target)) this.clearInspect();
+      });
+
+      const sc = $(".ip-scroll"), wrap = $(".ip-wrap");
+      const checkScroll = () => wrap.classList.toggle("can-scroll", sc.scrollWidth - sc.clientWidth - sc.scrollLeft > 8);
+      this.checkScroll = checkScroll;
+      sc.addEventListener("scroll", checkScroll, { passive: true });
+
+      const syncLayout = () => {
+        const mob = el.clientWidth > 0 && el.clientWidth < 680;
+        const touch = isTouchDevice() || mob;
+        $(".ip-hint").textContent = touch ? "Tap any box to inspect" : "Hover any box to inspect";
+        if (mob !== this.mobile) { this.mobile = mob; el.classList.toggle("is-mobile", mob); }
+        checkScroll();
+      };
+      new ResizeObserver(syncLayout).observe(el);
+      this.mobile = el.clientWidth > 0 && el.clientWidth < 680;
+      el.classList.toggle("is-mobile", this.mobile);
+      $(".ip-hint").textContent = (isTouchDevice() || this.mobile) ? "Tap any box to inspect" : "Hover any box to inspect";
+
+      this.buildDiagram();
+      el.intsPipeline = { set: s => this.set(s) };
+
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!reduced && "IntersectionObserver" in window) {
+        this.set({ mode: 0, instant: true });
+        const io = new IntersectionObserver(entries => {
+          const visible = entries.some(e => e.isIntersecting);
+          if (!visible) { clearTimeout(this.autoTimer); this.autoTimer = 0; return; }
+          if (this.userInteracted || this.autoTimer) return;
+          this.autoTimer = setTimeout(() => {
+            this.autoTimer = 0;
+            if (this.userInteracted) return;
+            io.disconnect();
+            this.set({ mode: 1 });
+          }, 850);
+        }, { threshold: 0.5 });
+        io.observe(el);
+      } else {
+        this.set({ mode: 1, instant: true });
+      }
+      checkScroll();
+    }
+
+    buildDiagram() {
+      const el = this.el, $ = s => el.querySelector(s), sc = $(".ip-scroll"), tip = $(".ip-tip");
+      const SW_W = 1040, SW_H = 292;
+      const box = (x, y, w, h, stroke, fill, body, extra = "") =>
+        `<g transform="translate(${x} ${y})"><g ${extra}>${rect(0, 0, w, h, 10, `fill:${fill};stroke:var(${stroke});stroke-width:2`)}${body}</g></g>`;
+      const embCells = cells(7, 25).map((v, i) => rect(19 + (i % 5) * 25, 42 + Math.floor(i / 5) * 19, 21, 15, 2, cell(v))).join("");
+      const tokBody = head("Subword Tokenizer", "--ink")
+        + rect(14, 34, 184, 34, 6, "fill:var(--card);stroke:var(--rule);stroke-width:1.2")
+        + text("vocab:", 22, 48, "font-size:10.5px;fill:var(--muted)")
+        + text("{aw, berry, str, …}", 22, 62, "font-size:12px", "m")
+        + text("BPE, Unigram, …", 106, 92, "font-size:12.5px;fill:var(--muted);text-anchor:middle", "m")
+        + arrow([[106, 98], [106, 116]], "--arrow")
+        + chips(47, 137, "--grey");
+      const tokQ = `<g class="sk-q" transform="translate(106 75)">`
+        + `<text x="0" y="38" style="font-size:112px;font-weight:800;fill:var(--green);text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:12px;stroke-linejoin:round;filter:drop-shadow(0 2px 6px rgba(0,0,0,.16))">?</text></g>`;
+      const tfBody = head("Transformer")
+        + [0, 1, 2, 3].map(k => rect(20, 38 + k * 16, 120, 10, 4, "fill:var(--bg);stroke:var(--blue);stroke-width:1.5")).join("")
+        + arrow([[80, 118], [80, 100]], "--arrow")
+        + chips(21, 137, "--grey");
+      const inpBody = text("input bytes", 84, 28, "text-anchor:middle", "h") + bytes(13, 62, 15.8, 7.2, 10.5, "--greyink");
+      const outBody = text("output bytes", 80, 26, "text-anchor:middle", "h")
+        + [["_is", 1], ["_has", .45], [".", .15]].map(([s, v], k) => text(s, 14, 54 + k * 23, "font-size:14px", "m") + rect(64, 41 + k * 23, 82 * v, 14, 2, "fill:var(--greyink)")).join("")
+        + text("generated one token at a time", 80, 123, "font-size:10px;font-style:italic;fill:var(--muted);text-anchor:middle");
+
+      const xe = 486 + 80, xt = 672 + 80, xo = 864 + 80;
+      this.rwPath = [[xo, 206], [xo, 276], [334, 276], [334, 250]];
+
+      sc.innerHTML = `<svg viewBox="0 0 ${SW_W} ${SW_H}" role="img" aria-label="Subword LLM versus trainable tokenizer with RL">
+<rect class="sk-zl" x="210" y="42" width="248" height="206" rx="14"/>
+<rect x="468" y="42" width="380" height="206" rx="14" style="fill:var(--bluez)"/>
+<rect class="sk-zr" x="210" y="42" width="248" height="206" rx="14" style="fill:none;stroke:var(--red);stroke-width:2.5"/>
+<rect class="sk-zg" x="210" y="42" width="248" height="206" rx="14" style="fill:none;stroke:var(--green);stroke-width:2.5"/>
+${text("external, fixed", 224, 238, "font-weight:700;font-size:14.5px;fill:var(--red)", "sk-l0")}
+${text("trained with RL?", 224, 238, "font-weight:700;font-size:14.5px;fill:var(--green)", "sk-l1")}
+${text("trained with backprop", 482, 238, "font-weight:700;font-size:14.5px;fill:var(--bluetext)")}
+${arrow([[182, 138], [226, 138]], "--arrow")}
+${arrow([[442, 138], [484, 138]], "--arrow")}
+${arrow([[648, 138], [670, 138]], "--arrow")}
+${arrow([[834, 138], [862, 138]], "--arrow")}
+<g class="ip-flow" data-k="tf">${arrow([[xo, 70], [xo, 24], [xt, 24], [xt, 62]], "--blue", 1)}${arrow([[xt, 24], [xe, 24], [xe, 62]], "--blue", 1)}
+${text("backprop", (xe + xt) / 2, 16, "font-weight:700;font-size:14.5px;fill:var(--bluetext);text-anchor:middle")}</g>
+${box(14, 92, 168, 92, "--greyink", "var(--bg)", inpBody)}
+<g transform="translate(228 64)"><g class="ip-panel sk-tok" data-k="tok" data-tip="tok">${rect(0, 0, 212, 150, 10, "fill:var(--bg);stroke:var(--grey);stroke-width:2", "sk-tok-rect")}<g class="sk-tok-body">${tokBody}</g>${tokQ}</g></g>
+${box(486, 64, 160, 150, "--purple", mix("--bg", "--purplefill", .9), head("Embedding Table") + embCells, `class="ip-panel" data-k="emb" data-tip="emb"`)}
+${box(672, 64, 160, 150, "--blue", mix("--bg", "--bluefill", .9), tfBody, `class="ip-panel" data-k="tf" data-tip="tf"`)}
+${box(864, 72, 160, 134, "--greyink", "var(--bg)", outBody)}
+<g class="ip-flow" data-k="tok"><polyline class="sk-rw" style="fill:none;stroke:var(--green);stroke-width:2.5;stroke-dasharray:8 6"/><g class="sk-rwh"></g>
+${text("reward from the LLM, via RL", (334 + xo) / 2, 269, "font-weight:700;font-size:14.5px;fill:var(--green);text-anchor:middle", "sk-rwl")}</g>
+</svg>`;
+
+      const SK_TIPS = {
+        tok0: "Fixed vocabulary and splitting algorithm (BPE, Unigram, …), chosen once before training.",
+        tok1: "A subword tokenizer trained with RL from the LLM's loss.",
+        emb: "One learned vector per vocabulary entry, trained with backprop.",
+        tf: "The Transformer LLM backbone, unchanged.",
+      };
+      el.querySelectorAll("[data-tip]").forEach(p => {
+        const k = p.dataset.k;
+        const getTip = () => k === "tok" ? (this.mode ? SK_TIPS.tok1 : SK_TIPS.tok0) : SK_TIPS[k];
+        let downPt = null, downType = "mouse";
+        p.addEventListener("pointerdown", e => { downPt = [e.clientX, e.clientY]; downType = e.pointerType || "mouse"; });
+        p.addEventListener("click", e => {
+          if (downPt && Math.hypot(e.clientX - downPt[0], e.clientY - downPt[1]) > 6) return;
+          const touchLike = downType === "touch" || isTouchDevice() || this.mobile;
+          if (!touchLike) return;
+          if (this.pinned === k) { this.clearInspect(); return; }
+          this.pinned = k;
+          this.setHighlight(k);
+          const bar = $(".ip-inspect");
+          bar.innerHTML = `<span class="ip-inspect-txt">${getTip()}</span><span class="ip-inspect-act"><button type="button" class="ip-inspect-close" aria-label="Close">×</button></span>`;
+          bar.hidden = false;
+          bar.querySelector(".ip-inspect-close").addEventListener("click", () => this.clearInspect());
+        });
+        p.addEventListener("pointerenter", e => { if (e.pointerType === "touch" || isTouchDevice()) return; this.setHighlight(k); });
+        p.addEventListener("pointermove", e => {
+          if (e.pointerType === "touch" || isTouchDevice()) return;
+          tip.textContent = getTip();
+          tip.hidden = false;
+          const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+          tip.style.left = Math.max(4, Math.min(x + 14, el.clientWidth - tip.offsetWidth - 4)) + "px";
+          tip.style.top = y + 18 + "px";
+        });
+        p.addEventListener("pointerleave", e => { if (e.pointerType === "touch" || isTouchDevice()) return; tip.hidden = true; if (!this.pinned) this.setHighlight(null); });
+      });
+    }
+
+    clearInspect() {
+      this.pinned = null;
+      const bar = this.el.querySelector(".ip-inspect");
+      if (bar) bar.hidden = true;
+      this.setHighlight(null);
+    }
+
+    setHighlight(part) {
+      this.hi = part;
+      this.el.classList.toggle("has-hi", !!part);
+      this.el.querySelectorAll(".ip-panel,.ip-flow").forEach(p => {
+        p.classList.toggle("is-hi", !!part && p.dataset.k === part);
+      });
+    }
+
+    set({ mode, instant }) {
+      if (mode === undefined) return;
+      this.mode = mode;
+      this.el.querySelectorAll(".ip-seg button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.m === mode)));
+      this.el.querySelector(".ip-sub").textContent = mode ? "how do we train the tokenizer with RL?" : "tokenizer fixed, LLM trainable";
+      const dur = 1.25;
+      if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        this.t = mode ? dur : 0;
+        this.render();
+        return;
+      }
+      cancelAnimationFrame(this.raf); this.last = 0;
+      const step = now => {
+        const dt = this.last ? Math.min(.05, (now - this.last) / 1000) : 0; this.last = now;
+        this.t = this.mode ? Math.min(dur, this.t + dt) : Math.max(0, this.t - 2.0 * dt);
+        this.render();
+        if (this.t !== (this.mode ? dur : 0)) this.raf = requestAnimationFrame(step);
+      };
+      this.raf = requestAnimationFrame(step);
+    }
+
+    render() {
+      const t = this.t, $ = s => this.el.querySelector(s);
+      const fade = sm(t / 0.45);
+      const rl = sm((t - 0.25) / 0.7);
+      const green = sm((t - 0.45) / 0.45);
+      const qPop = cl((t - 0.55) / 0.45);
+
+      $(".sk-zl").style.fill = green > 0 ? mix("--neutralz", "--greenz", green) : mix("--redz", "--neutralz", fade);
+      $(".sk-zr").style.opacity = 1 - fade;
+      $(".sk-zg").style.opacity = green;
+      $(".sk-l0").style.opacity = 1 - fade;
+      $(".sk-l1").style.opacity = green;
+
+      const tr = $(".sk-tok-rect");
+      tr.style.stroke = green > 0.35 ? "var(--green)" : "var(--grey)";
+      tr.style.strokeDasharray = green > 0.35 ? "7 5" : "";
+      tr.style.fill = green > 0.01 ? mix("--bg", "--greenfill", 0.35 * green) : "var(--bg)";
+      $(".sk-tok-body").style.opacity = (1 - 0.65 * green).toFixed(3);
+
+      const q = $(".sk-q");
+      q.style.opacity = sm(qPop * 2.4);
+      const s = 0.6 + 0.4 * backOut(qPop);
+      q.setAttribute("transform", `translate(106 75) scale(${s.toFixed(3)})`);
+
+      const pts = partial(this.rwPath, rl);
+      $(".sk-rw").setAttribute("points", rl > 0 ? pts.join(" ") : "");
+      const [a, b] = pts.slice(-2);
+      $(".sk-rwh").innerHTML = rl > 0 ? head3(b[0], b[1], Math.atan2(b[1] - a[1], b[0] - a[0]), "--green") : "";
+      $(".sk-rwl").style.opacity = sm((t - 0.5) / 0.4);
+    }
+  }
+
   function boot() {
     if (!document.getElementById("ints-pipeline-css")) { const s = document.createElement("style"); s.id = "ints-pipeline-css"; s.textContent = CSS; document.head.appendChild(s); }
-    document.querySelectorAll(".ints-pipeline:not([data-ready])").forEach(el => { el.dataset.ready = "1"; new Widget(el); });
+    document.querySelectorAll(".ints-pipeline:not([data-ready])").forEach(el => {
+      el.dataset.ready = "1";
+      if (el.dataset.sketch === "1") new SketchWidget(el);
+      else new Widget(el);
+    });
   }
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", boot) : boot();
 })();
